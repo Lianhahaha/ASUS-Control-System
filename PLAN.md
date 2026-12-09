@@ -40,42 +40,42 @@ No terminal, no remembering which app owns which setting, no root prompts.
 
 ---
 
-## 2. Target machine (verified)
+## 2. Reference environment
+
+The project is developed on an ASUS laptop running an Arch-based distribution
+with KDE Plasma Wayland. The exact model is intentionally omitted; capabilities
+are detected at runtime so the app can adapt to other ASUS machines.
 
 | Item | Value |
 | --- | --- |
-| OS | CachyOS (Arch-based), kernel 7.3.8 |
-| Session | **KDE Plasma, Wayland** |
-| Model | ASUS TUF Gaming A15 **FA506IC** |
-| CPU / GPU | AMD Ryzen 4000 (Renoir iGPU) + **NVIDIA RTX 3050 Mobile** |
-| Panel | eDP-1, 1920x1080, **144 Hz** active (60 Hz mode available) |
-| Keyboard | Aura TUF, **single zone**, modes Static/Breathe/RainbowCycle/RainbowWave/Pulse, brightness 0–3 |
-| Daemon | `asusctl` 6.5.0, `asusd.service` active |
-| Other | `rog-control-center` 6.5.0 installed, `power-profiles-daemon` active |
-| Build deps | Rust 1.100, `cargo-tauri` 2.13, Elm 0.19.1, webkit2gtk-4.1 2.54, libsoup-3.0, gtk3 — all present |
+| OS | Arch-based Linux |
+| Session | KDE Plasma, Wayland |
+| Control stack | `asusctl` 6.5+, `asusd` D-Bus, `power-profiles-daemon` |
+| Display stack | KDE KScreen + PowerDevil |
+| Build deps | Rust, `cargo-tauri` 2.x, Elm 0.19.1, webkit2gtk-4.1, libsoup3, gtk3 |
 
 ### Capability matrix
 
 | Feature | Status | Backing API |
 | --- | --- | --- |
-| Aura RGB mode / colour / speed | ✅ | `xyz.ljones.Aura` on `/xyz/ljones/aura/tuf` |
-| Keyboard backlight brightness (0–3) | ✅ | `Aura.Brightness` (sysfs mirrors it) |
-| Per-key RGB | ❌ not exposed | single zone only (`SupportedBasicZones = [0]`) |
-| Performance profile | ✅ | `xyz.ljones.Platform.PlatformProfile` |
-| AC / battery profile automation | ✅ | `PlatformProfileOnAc`, `PlatformProfileOnBattery` |
-| EPP tuning | ✅ | `ProfileQuietEpp`, `ProfileBalancedEpp`, `ProfilePerformanceEpp` |
-| Battery charge presets (60/80/100) | ✅ | `AsusArmoury.CurrentValue` on `/asus_armoury/charge_mode` |
-| Custom charge threshold 20–100% | ✅ likely | `Platform.ChargeControlEndThreshold` |
-| dGPU disable / enable | ✅ | `AsusArmoury` on `/asus_armoury/dgpu_disable` + `ApplyQueuedGpuValue` |
-| Fan curves | ❌ unsupported | `xyz.ljones.FanCurves` interface absent on this model |
-| Display modes / refresh | ✅ | `kscreen-doctor -j` + atomic `kscreen-doctor output.<name>...` |
-| Screen brightness | ✅ | `org.kde.ScreenBrightness.Display.SetBrightness` |
-| DPMS on/off | ✅ | `kscreen-doctor --dpms` |
-| Night light | ⚠️ verify | KWin `NightLight` exposes no direct setter; likely config + reconfigure |
-| Audio devices / volume | ✅ | `wpctl` / `pactl` (PipeWire) |
-| Wi-Fi / Bluetooth / airplane | ✅ | `nmcli`, `bluetoothctl`, `rfkill` |
-| Touchpad toggle | ⚠️ verify | KWin `InputDeviceManager`; may be shortcut-only |
-| Thermals / fan RPM / battery health | ✅ read-only | `hwmon` (`k10temp`, `asus`, `amdgpu`, `BAT1`) |
+| Aura RGB mode / colour / speed | Detected | `xyz.ljones.Aura` |
+| Keyboard backlight brightness | Detected | `Aura.Brightness` |
+| Per-key RGB | Model-dependent | hidden when the keyboard is not per-key |
+| Performance profile | Detected | `xyz.ljones.Platform.PlatformProfile` |
+| AC / battery profile automation | Detected | `PlatformProfileOnAc`, `PlatformProfileOnBattery` |
+| EPP tuning | Detected | `ProfileQuietEpp`, `ProfileBalancedEpp`, `ProfilePerformanceEpp` |
+| Battery charge presets (60/80/100) | Detected | `AsusArmoury.CurrentValue` |
+| Custom charge threshold | Detected | `Platform.ChargeControlEndThreshold` |
+| dGPU disable / enable | Detected | `AsusArmoury` + `ApplyQueuedGpuValue` |
+| Fan curves | Model-dependent | hidden when `xyz.ljones.FanCurves` is absent |
+| Display modes / refresh | KDE Wayland | `kscreen-doctor -j` + atomic apply |
+| Screen brightness | KDE Wayland | `org.kde.ScreenBrightness.Display.SetBrightness` |
+| DPMS on/off | KDE Wayland | `kscreen-doctor --dpms` |
+| Night light | Verify | KWin `NightLight`; config + reconfigure may be required |
+| Audio devices / volume | v2 | `wpctl` / `pactl` (PipeWire) |
+| Wi-Fi / Bluetooth / airplane | v2 | `nmcli`, `bluetoothctl`, `rfkill` |
+| Touchpad toggle | Verify | KWin `InputDeviceManager` or a KDE shortcut |
+| Thermals / fan RPM / battery health | Read-only | `hwmon` + `/sys/class/power_supply` |
 
 > Note: `asusctl leds get` currently reports "Off" while D-Bus and sysfs report
 > brightness 2. The D-Bus `Aura.Brightness` value is the one we will treat as
@@ -95,11 +95,11 @@ No terminal, no remembering which app owns which setting, no root prompts.
    - Live preview through D-Bus, no apply button
 
 2. **Display**
-   - Refresh rate selector (144 / 60 Hz + whatever the panel reports)
+   - Refresh rate selector (all modes reported by the panel)
    - Resolution selector
    - Scale selector (including fractional on Wayland)
    - Screen brightness slider (PowerDevil, 0–100%)
-   - Quick "60 Hz battery / 144 Hz gaming" toggle
+   - Quick battery/gaming refresh preset
    - Apply/revert safety window for mode changes
 
 3. **Power & battery**
@@ -136,8 +136,8 @@ No terminal, no remembering which app owns which setting, no root prompts.
 
 ### Explicitly out of scope
 
-- Fan curve editing — **not supported on FA506IC** (interface missing)
-- Per-key RGB — hardware is single-zone
+- Firmware features the machine does not expose (fan curves, per-key RGB, and
+  similar controls are hidden by capability detection)
 - Overclocking / undervolting
 - BIOS / firmware updates
 - Windows-only Armoury Crate features
@@ -150,7 +150,7 @@ No terminal, no remembering which app owns which setting, no root prompts.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  Asus Control Center            TUF A15 · KDE Wayland · ●   │
+│  Asus Control Center       ASUS laptop · KDE Wayland · ●    │
 ├──────────────┬──────────────────────────────────────────────┤
 │  Overview    │  Keyboard RGB                                │
 │  Keyboard    │  ┌────────────────────────────────────────┐  │
@@ -165,7 +165,7 @@ No terminal, no remembering which app owns which setting, no root prompts.
 - Left rail navigation, content panel, sticky status header.
 - Values update live; no "Save" button for hardware settings.
 - Unsupported features render as disabled rows with a short reason
-  ("Not supported by FA506IC").
+  ("Not supported by this device").
 - Display changes show a 15-second "Keep these settings?" toast with revert.
 - Toasts for errors carry the underlying D-Bus error in a details expander.
 
@@ -291,7 +291,7 @@ Tauri 2 shell
 
 - Read: `kscreen-doctor -j` (stable JSON: outputs, modes with id/name/refresh/size).
 - Write: one atomic call, e.g.
-  `kscreen-doctor output.eDP-1.mode.1 output.eDP-1.scale.1 output.eDP-1.enable`.
+  `kscreen-doctor output.<name>.mode.<id> output.<name>.scale.1 output.<name>.enable`.
 - Brightness: session bus `org.kde.ScreenBrightness`, object
   `/org/kde/ScreenBrightness/display0`, method `SetBrightness(index: i32, value: u32)`
   where value is 0–`MaxBrightness` (10000 here).
@@ -362,7 +362,7 @@ Tauri 2 shell
 ### M4 — Polish & package
 - Presets (Gaming / Battery / Silent), tray, single instance.
 - Error/empty/loading states, keyboard navigation, light/dark support.
-- Arch/CachyOS packaging: PKGBUILD, `.desktop`, icon.
+- Arch packaging: PKGBUILD, `.desktop`, icon.
 - **Exit:** installable package launches from the app menu.
 
 ### M5 — Extras (optional)
@@ -398,8 +398,8 @@ Tauri 2 shell
 | Charge limit has two mechanisms (ChargeMode vs kernel threshold) | Medium | Both verified present (80% vs 100%); M0 exposes both, M3 determines the effective path |
 | dGPU disable can break graphics until reboot | Medium | Confirmation, AC-only, clear instructions |
 | `asusctl leds get` disagrees with sysfs/D-Bus | Low | Trust D-Bus; verify in M0 |
-| Fan curves unsupported on FA506IC | Low | Show as unsupported; do not fake it |
-| Packaging for other distros | Low | v1 targets CachyOS/Arch; portable build later |
+| Fan curves may be absent on some models | Low | Detect the interface; show unsupported instead of faking it |
+| Packaging for other distros | Low | v1 targets Arch-based systems; portable build later |
 | Elm 0.19.1 is stable but slow-moving; ports add boilerplate | Medium | Keep the bridge ~40 lines; put all hardware logic/tests in Rust; pin the compiler; avoid exotic Elm packages |
 
 ### Decisions (locked 2026-12-09)

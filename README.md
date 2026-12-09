@@ -2,18 +2,20 @@
 
 **A centralized control center for ASUS laptops on Arch Linux.**
 
-One native desktop app for the settings that are currently scattered across
+One native desktop app for the settings that are usually scattered across
 `asusctl`, `rog-control-center`, and KDE System Settings: keyboard RGB,
 display refresh rate, performance profiles, battery charge limits, GPU mode,
 and system telemetry.
 
 Built with **Rust + Tauri 2** on the backend and **Elm** on the frontend.
-Designed and verified on Arch-based distributions (CachyOS, EndeavourOS,
-Manjaro, Arch Linux) running **KDE Plasma Wayland**.
+Targets Arch Linux and Arch-based distributions running **KDE Plasma Wayland**.
+Hardware capabilities are detected at runtime, so controls that are not
+available on a particular model are hidden or disabled instead of failing at
+click time.
 
-> Status: M0 (live probe) and M2 (keyboard RGB) implemented. The feature set
-> below is the committed v1 scope; see [`PLAN.md`](PLAN.md) for the full
-> architecture, integration map, milestones, and risks.
+> Status: early development. The live hardware probe and keyboard RGB controls
+> are implemented. Display, power/battery, and GPU controls are in progress.
+> See [`PLAN.md`](PLAN.md) for the architecture and roadmap.
 
 ![ASUS Control System](docs/screenshot.png)
 
@@ -31,72 +33,52 @@ fragmented:
 - `rog-control-center` covers some of this, but not the KDE display workflow.
 
 This project is the missing single window: **Arch Linux first**, no Windows
-assumptions, no cloud dependency, no root prompts for normal changes.
+assumptions, no cloud dependency, and no root prompts for normal changes.
 
-## Verified target
+## Features
 
-| Item | Value |
-| --- | --- |
-| Laptop | ASUS TUF Gaming A15 **FA506IC** |
-| OS | CachyOS (Arch-based), kernel 7.3.8 |
-| Session | KDE Plasma, Wayland |
-| Panel | 1920x1080, 144 Hz (60 Hz available) |
-| Keyboard | Aura TUF, single zone, 5 effects, 4 brightness levels |
-| Daemon | `asusctl` 6.5.0 / `asusd.service` |
+- **Keyboard RGB** — effect, colours, speed, direction, and brightness.
+- **Display** — refresh rate, resolution, scale, screen brightness, and DPMS.
+- **Power & battery** — performance profiles, AC/battery preferences, charge
+  limits, and battery health.
+- **GPU** — internal/hybrid/dGPU mode where the firmware exposes it.
+- **Overview** — model, kernel, daemon version, temperatures, fans, battery,
+  current profile, and display state.
+- **Capability-driven UI** — probe the machine at startup and render only what
+  actually works.
 
-Feature detection is part of the design, so the app hides or disables anything
-the current machine does not support instead of failing at click time.
+Fan curves, per-key RGB, and similar model-specific features are shown only
+when the hardware and `asusd` expose them.
 
-## Planned v1 features
+## Requirements
 
-- **Keyboard RGB** — effect, colours, speed, direction, brightness.
-- **Display** — refresh rate, resolution, scale, screen brightness, DPMS,
-  with a 15-second revert guard for mode changes.
-- **Power & battery** — Quiet / Balanced / Performance, AC/battery preferences,
-  charge limit presets, battery health.
-- **GPU** — internal/hybrid/dGPU toggle with a clear logout warning.
-- **Overview** — model, kernel, daemon version, temps, fans, battery, current
-  profile and refresh rate.
-
-Deliberately out of scope for v1: fan-curve editing (not exposed by the
-FA506IC), per-key RGB (hardware is single-zone), and overclocking.
-
-## Design constraints
-
-- **No root prompts.** Privileged work goes through the already-running
-  `asusd` D-Bus service, which grants the `wheel`/`users` groups access.
-- **No shell injection.** The frontend can only send a typed command enum;
-  Rust validates and executes it.
-- **One owner per setting.** `asusd` owns platform profiles; the app detects
-  `power-profiles-daemon` and warns about the conflict.
-- **Capability-driven UI.** Probe at startup, then render only what works.
-- **Elm, not JS/TS/React.** The UI is one enforced state machine. Only a small
-  generated artifact and a ~40-line IPC bridge touch JavaScript, because the
-  webview boundary requires it.
-
-## Repository layout
-
-```
-ui/                 Elm frontend (source)
-  elm.json
-  index.html        mount point + Tauri bridge
-  src/              Main.elm, Types, Decode, Api, Components, View
-src-tauri/          Rust backend
-  src/providers/    asus, display, system integrations
-  src/commands.rs   typed IPC
-scripts/            build/watch helpers (no JS toolchain)
-```
-
-## Build
-
-Prerequisites (Arch):
+- Arch Linux or an Arch-based distribution.
+- `asusctl` / `asusd` with the D-Bus service running (tested with 6.5+).
+- **KDE Plasma Wayland** for the display integration. Other sessions are
+  detected and display controls are marked unavailable.
+- Build dependencies:
+  `rust`, `cargo`, `cargo-tauri`, `elm-compiler`, `webkit2gtk-4.1`, `gtk3`,
+  `libsoup3`, and `base-devel`.
 
 ```bash
 sudo pacman -S rust cargo tauri-cli elm-compiler webkit2gtk-4.1 \
   gtk3 libsoup3 base-devel
 ```
 
-Development:
+## Install locally
+
+```bash
+./scripts/install-local.sh
+```
+
+The script compiles the optimized Elm UI, builds a release binary, installs it
+to `~/.local/bin`, installs the icon and desktop entry under
+`~/.local/share`, and refreshes the KDE application database. After that,
+search for **ASUS Control System** in the application launcher or KRunner.
+
+No root is required for the install.
+
+## Build and run
 
 ```bash
 # compile the Elm UI and launch the app
@@ -110,16 +92,53 @@ cargo tauri dev
 ./scripts/watch-ui.sh
 ```
 
-Packaging work (PKGBUILD, `.desktop`, icons) lands in M4.
+## Architecture
+
+```
+ui/                 Elm frontend
+  src/              Main, Types, Decode, Api
+  index.html        mount point
+  bridge.js         small Tauri IPC bridge
+src-tauri/          Rust backend
+  src/providers/    ASUS D-Bus, KDE display, system/battery
+  src/commands.rs   typed IPC commands
+scripts/            build, watch, install, and icon helpers
+```
+
+- **No root prompts.** Writes go through the running `asusd` D-Bus service,
+  which grants the `wheel`/`users` groups access.
+- **No shell injection.** The frontend can only send a typed command enum;
+  Rust validates and executes it.
+- **One owner per setting.** `asusd` owns platform profiles; the app detects
+  `power-profiles-daemon` and warns about the conflict.
+- **Elm, not JS/TS/React.** The UI is one enforced state machine. Only a small
+  generated artifact and a bridge at the webview boundary touch JavaScript.
+
+## Compatibility
+
+ASUS laptop control is model-dependent. The app probes the available `asusd`
+interfaces and only shows supported controls. Currently the display provider is
+KDE Wayland-specific; the architecture leaves room for other sessions later.
 
 ## Roadmap
 
 - **M0** Foundation: Tauri + Elm shell, capability probe, read-only overview.
 - **M1** Display: refresh/resolution/scale/brightness + revert guard.
-- **M2** Keyboard RGB: all supported effects and brightness.
+- **M2** Keyboard RGB: effects, colours, brightness.
 - **M3** Power/battery/GPU: profiles, charge limit, dGPU toggle.
-- **M4** Polish: presets, tray, packaging.
+- **M4** Polish: presets, tray, Arch packaging.
 - **M5** Extras: audio, network, night light, sensors.
+
+## Contributing
+
+Issues and pull requests are welcome. Please include your ASUS model, `asusctl`
+version, desktop session, and the output of `asusctl info` when reporting a
+hardware compatibility problem.
+
+## Disclaimer
+
+This project is not affiliated with ASUS. Hardware settings can affect
+battery, thermal, and GPU behavior; use them at your own risk.
 
 ## License
 
