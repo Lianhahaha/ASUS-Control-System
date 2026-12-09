@@ -5,6 +5,7 @@ port module Api exposing
     , setAuraLive
     , setBrightness
     , setBrightnessLive
+    , setChargeLimit
     , setColorScheme
     , setCursorTheme
     , setDesktopTheme
@@ -15,6 +16,7 @@ port module Api exposing
     , setLookandfeel
     , setNightLight
     , setNightLightLive
+    , setProfile
     , setWallpaper
     , toElm
     )
@@ -65,6 +67,26 @@ auraValue request =
         , ( "direction", Encode.string request.direction )
         , ( "brightness", Encode.int request.brightness )
         ]
+
+
+setProfile : Int -> Cmd msg
+setProfile profile =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setProfile" )
+            , ( "profile", Encode.int profile )
+            ]
+        )
+
+
+setChargeLimit : Int -> Cmd msg
+setChargeLimit percent =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setChargeLimit" )
+            , ( "percent", Encode.int percent )
+            ]
+        )
 
 
 setWallpaper : String -> Cmd msg

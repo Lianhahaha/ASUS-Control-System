@@ -75,6 +75,14 @@
           });
           break;
 
+        case "setProfile":
+          await snapshot("set_profile", { profile: message.profile });
+          break;
+
+        case "setChargeLimit":
+          await snapshot("set_charge_limit", { percent: message.percent });
+          break;
+
         case "setWallpaper":
           await snapshot("set_wallpaper", { path: message.path });
           break;

@@ -61,6 +61,8 @@ type Msg
     | SetDisplayMode String String
     | SetDisplayScale String Float
     | SetBrightness Int
+    | SetProfile Int
+    | SetChargeLimit Int
     | GoToPage Page
     | LiveColour ColourTarget Int String
     | FocusColour ColourTarget
@@ -182,6 +184,12 @@ update msg model =
 
         SetBrightness percent ->
             ( { model | busy = True, error = Nothing }, Api.setBrightness percent )
+
+        SetProfile profile ->
+            ( { model | busy = True, error = Nothing }, Api.setProfile profile )
+
+        SetChargeLimit percent ->
+            ( { model | busy = True, error = Nothing }, Api.setChargeLimit percent )
 
         GoToPage page ->
             ( { model | page = page }, Cmd.none )
@@ -324,34 +332,90 @@ main =
 
 view : Model -> Html Msg
 view model =
-    div [ class "app" ]
-        [ viewHeader model.busy
-        , viewNav model.page
-        , case model.state of
-            Loading ->
-                viewLoading
+    div [ class "shell" ]
+        [ viewSidebar model
+        , Html.node "main" [ class "content" ]
+            [ viewPageHeader model
+            , case model.state of
+                Loading ->
+                    viewLoading
 
-            Failed message ->
-                viewError message
+                Failed message ->
+                    viewError message
 
-            Ready snapshot ->
-                div []
-                    [ viewErrorBanner model.error
-                    , viewDashboard model snapshot
-                    ]
+                Ready snapshot ->
+                    div []
+                        [ viewErrorBanner model.error
+                        , viewDashboard model snapshot
+                        ]
+            ]
         ]
 
 
-viewHeader : Bool -> Html Msg
-viewHeader busy =
-    header [ class "top" ]
+viewSidebar : Model -> Html Msg
+viewSidebar model =
+    aside [ class "sidebar" ]
+        [ div [ class "brand" ]
+            [ div [ class "brand-mark" ] [ text "A" ]
+            , div []
+                [ div [ class "brand-name" ] [ text "ASUS Control" ]
+                , div [ class "brand-sub" ] [ text "System" ]
+                ]
+            ]
+        , nav [ class "side-nav" ]
+            [ sideNavButton model.page Overview "Overview" "System at a glance"
+            , sideNavButton model.page Appearance "Display & Appearance" "Screen & personalization"
+            ]
+        , div [ class "sidebar-foot" ] (sidebarStatus model)
+        ]
+
+
+sideNavButton : Page -> Page -> String -> String -> Html Msg
+sideNavButton current page label detail =
+    button
+        [ class ("side-nav-item" ++ activeClass (samePage current page))
+        , onClick (GoToPage page)
+        ]
+        [ span [ class "side-nav-label" ] [ text label ]
+        , span [ class "side-nav-detail" ] [ text detail ]
+        ]
+
+
+sidebarStatus : Model -> List (Html Msg)
+sidebarStatus model =
+    case model.state of
+        Ready snapshot ->
+            [ div [ class "side-status" ]
+                [ span [ class ("dot " ++ availabilityClass snapshot.capabilities.asusd) ] []
+                , text "asusd connected"
+                ]
+            , div [ class "side-meta" ]
+                [ text
+                    (Maybe.withDefault "asusd unknown"
+                        (Maybe.map (\asus -> "asusd " ++ asus.daemonVersion) snapshot.asus)
+                    )
+                ]
+            , div [ class "side-meta" ]
+                [ text (snapshot.system.sessionType ++ " · " ++ snapshot.system.desktop) ]
+            ]
+
+        _ ->
+            [ div [ class "side-status" ]
+                [ span [ class "dot" ] []
+                , text "Connecting…"
+                ]
+            ]
+
+
+viewPageHeader : Model -> Html Msg
+viewPageHeader model =
+    header [ class "page-head" ]
         [ div []
-            [ h1 [] [ text "ASUS Control System" ]
-            , p [ class "subtitle" ]
-                [ text "A centralized control center for ASUS laptops on Arch Linux" ]
+            [ h1 [] [ text (pageTitle model.page) ]
+            , p [ class "subtitle" ] [ text (pageSubtitle model.page) ]
             ]
         , div [ class "actions" ]
-            [ if busy then
+            [ if model.busy then
                 span [ class "busy" ] [ text "Applying…" ]
 
               else
@@ -361,20 +425,24 @@ viewHeader busy =
         ]
 
 
-viewNav : Page -> Html Msg
-viewNav page =
-    nav [ class "nav" ]
-        [ button
-            [ class ("nav-tab" ++ activeClass (samePage page Overview))
-            , onClick (GoToPage Overview)
-            ]
-            [ text "Overview" ]
-        , button
-            [ class ("nav-tab" ++ activeClass (samePage page Appearance))
-            , onClick (GoToPage Appearance)
-            ]
-            [ text "Display & Appearance" ]
-        ]
+pageTitle : Page -> String
+pageTitle page =
+    case page of
+        Overview ->
+            "Overview"
+
+        Appearance ->
+            "Display & Appearance"
+
+
+pageSubtitle : Page -> String
+pageSubtitle page =
+    case page of
+        Overview ->
+            "The machine at a glance, with the controls you change most."
+
+        Appearance ->
+            "Screen, wallpaper, lock screen, themes, and night light."
 
 
 samePage : Page -> Page -> Bool
@@ -423,12 +491,16 @@ viewErrorBanner maybeError =
 
 viewDashboard : Model -> Snapshot -> Html Msg
 viewDashboard model snapshot =
-    div []
-        [ div [ class "meta" ]
+    div [ class "page-body" ]
+        [ div [ class "status-strip" ]
             [ span [ class ("dot " ++ availabilityClass snapshot.capabilities.asusd) ] []
-            , text (snapshot.system.product ++ " · " ++ snapshot.system.os)
-            , text (" · " ++ snapshot.system.sessionType)
-            , text (" · kernel " ++ snapshot.system.kernel)
+            , text (snapshot.system.product)
+            , span [ class "status-sep" ] [ text "·" ]
+            , text (snapshot.system.os)
+            , span [ class "status-sep" ] [ text "·" ]
+            , text snapshot.system.sessionType
+            , span [ class "status-sep" ] [ text "·" ]
+            , text ("kernel " ++ snapshot.system.kernel)
             ]
         , case model.page of
             Overview ->
@@ -441,16 +513,16 @@ viewDashboard model snapshot =
 
 viewOverview : Model -> Snapshot -> Html Msg
 viewOverview model snapshot =
-    div []
-        [ section [ class "grid" ]
+    div [ class "overview" ]
+        [ div [ class "overview-col" ]
             [ profileCard snapshot.asus
-            , keyboardCard model snapshot.asus
-            ]
-        , section [ class "grid" ]
-            [ batteryCard snapshot.battery
+            , batteryCard snapshot.battery
             , chargeCard snapshot.asus
-            , armouryCard "GPU mode" (Maybe.andThen .dgpu snapshot.asus)
             , capabilityCard snapshot.capabilities
+            ]
+        , div [ class "overview-col main" ]
+            [ keyboardCard model snapshot.asus
+            , gpuCard (Maybe.andThen .dgpu snapshot.asus)
             , warningsCard snapshot.capabilities.warnings
             ]
         ]
@@ -458,40 +530,39 @@ viewOverview model snapshot =
 
 viewDisplaySection : Snapshot -> Html Msg
 viewDisplaySection snapshot =
-    section [ class "appearance-section" ]
-        [ div [ class "section-head" ]
-            [ div []
-                [ h2 [] [ text "Display & Appearance" ]
-                , p [ class "section-subtitle" ]
-                    [ text "Screen, wallpaper, lock screen, and desktop theme." ]
-                ]
-            ]
-        , div [ class "appearance-grid" ]
-            [ monitorCard snapshot.display
-            , brightnessCard snapshot.display
-            , wallpaperCard snapshot.appearance
-            , lockWallpaperCard snapshot.appearance
-            , themeCard snapshot.appearance
+    div [ class "appearance-page" ]
+        [ div [ class "appearance-row top" ]
+            [ displayCard snapshot.display
             , nightLightCard snapshot.appearance.nightLight
             ]
+        , div [ class "appearance-row middle" ]
+            [ wallpaperCard snapshot.appearance
+            , lockWallpaperCard snapshot.appearance
+            ]
+        , themeCard snapshot.appearance
         , appearanceError snapshot.appearance.error
         ]
 
 
-monitorCard : DisplayState -> Html Msg
-monitorCard state =
-    card "Monitor"
-        (case state.error of
-            Just error ->
-                [ muted error ]
+displayCard : DisplayState -> Html Msg
+displayCard state =
+    card "Display"
+        [ div [ class "display-split" ]
+            [ div [ class "display-monitor" ]
+                (case state.error of
+                    Just error ->
+                        [ muted error ]
 
-            Nothing ->
-                if List.isEmpty state.outputs then
-                    [ muted "No displays found" ]
+                    Nothing ->
+                        if List.isEmpty state.outputs then
+                            [ muted "No displays found" ]
 
-                else
-                    List.map monitorOutput state.outputs
-        )
+                        else
+                            List.map monitorOutput state.outputs
+                )
+            , brightnessPanel state
+            ]
+        ]
 
 
 monitorOutput : DisplayOutput -> Html Msg
@@ -636,16 +707,22 @@ scaleButton output scale =
         [ text (String.fromInt (round (scale * 100)) ++ "%") ]
 
 
-brightnessCard : DisplayState -> Html Msg
-brightnessCard state =
-    card "Brightness"
-        [ div [ class "metric" ]
-            [ text (String.fromInt (Maybe.withDefault 50 state.brightness) ++ "%") ]
+brightnessPanel : DisplayState -> Html Msg
+brightnessPanel state =
+    let
+        brightness =
+            Maybe.withDefault 50 state.brightness
+    in
+    div [ class "brightness-panel" ]
+        [ div [ class "panel-head" ]
+            [ span [] [ text "Brightness" ]
+            , span [ class "metric-inline" ] [ text (String.fromInt brightness ++ "%") ]
+            ]
         , input
             [ type_ "range"
             , Html.Attributes.min "1"
             , Html.Attributes.max "100"
-            , value (String.fromInt (Maybe.withDefault 50 state.brightness))
+            , value (String.fromInt brightness)
             , class "slider"
             , onInput
                 (\raw -> LiveBrightness (Maybe.withDefault 50 (String.toInt raw)))
@@ -653,7 +730,7 @@ brightnessCard state =
             , on "blur" (Json.succeed BlurEditor)
             ]
             []
-        , div [ class "row muted small" ] [ text "Applied through KDE PowerDevil." ]
+        , div [ class "row muted small" ] [ text "KDE PowerDevil · updates while dragging." ]
         ]
 
 
@@ -686,14 +763,30 @@ wallpaperCard appearance =
 
 lockWallpaperCard : AppearanceState -> Html Msg
 lockWallpaperCard appearance =
+    let
+        preview =
+            case ( appearance.lockWallpaperUrl, appearance.currentWallpaperUrl ) of
+                ( Just url, _ ) ->
+                    wallpaperPreview (Just url)
+
+                ( Nothing, Just url ) ->
+                    div []
+                        [ wallpaperPreview (Just url)
+                        , div [ class "muted small lock-note" ]
+                            [ text "Currently using the desktop wallpaper." ]
+                        ]
+
+                ( Nothing, Nothing ) ->
+                    wallpaperPreview Nothing
+    in
     card "Lock screen"
-        [ wallpaperPreview appearance.lockWallpaperUrl
+        [ preview
         , div [ class "row" ]
             [ button
                 [ class "button small"
                 , onClick (PickWallpaper LockWallpaper)
                 ]
-                [ text "Choose image…" ]
+                [ text "Choose separate image…" ]
             , case appearance.currentWallpaper of
                 Just path ->
                     button
@@ -709,7 +802,7 @@ lockWallpaperCard appearance =
         , div [ class "wallpaper-grid compact" ]
             (List.map
                 (wallpaperTile LockWallpaper appearance.lockWallpaper)
-                (List.take 9 appearance.wallpapers)
+                (List.take 8 appearance.wallpapers)
             )
         ]
 
@@ -756,16 +849,20 @@ wallpaperTile target current item =
 themeCard : AppearanceState -> Html Msg
 themeCard appearance =
     card "Themes"
-        [ themeRow "Global theme"
-            (namedSelect appearance.currentLookandfeel appearance.lookandfeel SetLookandfeel)
-        , themeRow "Colour scheme"
-            (stringSelect appearance.currentColorScheme appearance.colorSchemes SetColorScheme)
-        , themeRow "Plasma style"
-            (stringSelect appearance.currentDesktopTheme appearance.desktopThemes SetDesktopTheme)
-        , themeRow "Icons"
-            (stringSelect appearance.currentIconTheme appearance.iconThemes SetIconTheme)
-        , themeRow "Cursors"
-            (namedSelect appearance.currentCursorTheme appearance.cursorThemes SetCursorTheme)
+        [ div [ class "theme-grid" ]
+            [ themeRow "Global theme"
+                (namedSelect appearance.currentLookandfeel appearance.lookandfeel SetLookandfeel)
+            , themeRow "Colour scheme"
+                (stringSelect appearance.currentColorScheme appearance.colorSchemes SetColorScheme)
+            , themeRow "Plasma style"
+                (stringSelect appearance.currentDesktopTheme appearance.desktopThemes SetDesktopTheme)
+            , themeRow "Icons"
+                (stringSelect appearance.currentIconTheme appearance.iconThemes SetIconTheme)
+            , themeRow "Cursors"
+                (namedSelect appearance.currentCursorTheme appearance.cursorThemes SetCursorTheme)
+            ]
+        , div [ class "muted small theme-note" ]
+            [ text "Changes apply immediately and can be changed back at any time." ]
         ]
 
 
@@ -809,37 +906,56 @@ namedSelect current items toMsg =
 
 nightLightCard : NightLightState -> Html Msg
 nightLightCard night =
+    let
+        percent =
+            (clamp 2500 6500 night.temperature - 2500) * 100 // 4000
+    in
     card "Night light"
-        [ div [ class "row" ]
-            [ button
-                [ class ("chip action" ++ activeClass night.enabled)
-                , onClick (SetNightLight True night.temperature)
+        [ div [ class "split-row" ]
+            [ div []
+                [ div [ class "big" ]
+                    [ text
+                        (if night.enabled then
+                            "On"
+
+                         else
+                            "Off"
+                        )
+                    ]
+                , div [ class "muted small" ] [ text (String.fromInt night.temperature ++ " K") ]
                 ]
-                [ text "On" ]
-            , button
-                [ class ("chip action" ++ activeClass (not night.enabled))
-                , onClick (SetNightLight False night.temperature)
+            , div [ class "row" ]
+                [ button
+                    [ class ("chip action" ++ activeClass night.enabled)
+                    , onClick (SetNightLight True night.temperature)
+                    ]
+                    [ text "On" ]
+                , button
+                    [ class ("chip action" ++ activeClass (not night.enabled))
+                    , onClick (SetNightLight False night.temperature)
+                    ]
+                    [ text "Off" ]
                 ]
-                [ text "Off" ]
             ]
-        , div [ class "row label" ] [ text "Temperature" ]
-        , div [ class "row" ]
-            [ span [ class "muted small" ] [ text "Warm" ]
-            , input
-                [ type_ "range"
-                , Html.Attributes.min "2500"
-                , Html.Attributes.max "6500"
-                , Html.Attributes.step "100"
-                , value (String.fromInt night.temperature)
-                , class "slider"
-                , on "change" (Json.map (LiveNightLight night.enabled) Json.string)
-                , on "focus" (Json.succeed (FocusEditor NightLightEditor))
-                , on "blur" (Json.succeed BlurEditor)
-                ]
-                []
-            , span [ class "muted small" ] [ text "Cool" ]
+        , div [ class "night-scale" ]
+            [ div [ class "night-marker", style "left" (String.fromInt percent ++ "%") ] [] ]
+        , div [ class "night-labels" ]
+            [ span [] [ text "Warm" ]
+            , span [] [ text "Cool" ]
             ]
-        , div [ class "row" ] [ text (String.fromInt night.temperature ++ " K") ]
+        , input
+            [ type_ "range"
+            , Html.Attributes.min "2500"
+            , Html.Attributes.max "6500"
+            , Html.Attributes.step "100"
+            , value (String.fromInt night.temperature)
+            , class "slider"
+            , on "change" (Json.map (LiveNightLight night.enabled) Json.string)
+            , on "focus" (Json.succeed (FocusEditor NightLightEditor))
+            , on "blur" (Json.succeed BlurEditor)
+            ]
+            []
+        , div [ class "muted small" ] [ text "Applies through KWin Night Color." ]
         ]
 
 
@@ -864,9 +980,21 @@ profileCard maybeAsus =
                 [ div [ class "big" ] [ text asus.profiles.currentLabel ]
                 , row ("On AC: " ++ asus.profiles.onAcLabel)
                 , row ("On battery: " ++ asus.profiles.onBatteryLabel)
-                , chips (List.map (.label >> chip) asus.profiles.choices)
+                , div [ class "row label" ] [ text "Switch profile" ]
+                , chips (List.map (profileChoiceButton asus.profiles.current) asus.profiles.choices)
+                , div [ class "muted small" ]
+                    [ text "Managed by asusd · applies immediately." ]
                 ]
         )
+
+
+profileChoiceButton : Int -> ProfileChoice -> Html Msg
+profileChoiceButton current choice =
+    button
+        [ class ("chip action" ++ activeClass (choice.value == current))
+        , onClick (SetProfile choice.value)
+        ]
+        [ text choice.label ]
 
 
 keyboardCard : Model -> Maybe AsusState -> Html Msg
@@ -887,10 +1015,12 @@ keyboardCard model maybeAsus =
                     ( red, green, blue ) =
                         currentColour target model
                 in
-                [ div [ class "big" ] [ text aura.modeLabel ]
-                , div [ class "row" ]
-                    [ colourSwatch aura.colour1
-                    , text ("  " ++ aura.speed ++ " · " ++ aura.direction)
+                [ div [ class "card-title-row" ]
+                    [ div [ class "big" ] [ text aura.modeLabel ]
+                    , div [ class "row muted small" ]
+                        [ colourSwatch aura.colour1
+                        , text ("  " ++ aura.speed ++ " · " ++ aura.direction)
+                        ]
                     ]
                 , div [ class "row label" ] [ text "Effect" ]
                 , chips (List.map (auraModeButton base aura.mode) aura.modes)
@@ -920,12 +1050,11 @@ keyboardCard model maybeAsus =
                       else
                         text ""
                     ]
-                , div [ class "row label" ] [ text "Speed" ]
-                , chips (List.map (speedButton base aura.speed) [ "Low", "Med", "High" ])
-                , div [ class "row label" ] [ text "Direction" ]
-                , chips (List.map (directionButton base aura.direction) [ "Left", "Right" ])
-                , div [ class "row label" ] [ text "Brightness" ]
-                , chips (List.map (brightnessButton base aura.brightness) (List.range 0 3))
+                , div [ class "keyboard-controls" ]
+                    [ controlBlock "Speed" (chips (List.map (speedButton base aura.speed) [ "Low", "Med", "High" ]))
+                    , controlBlock "Direction" (chips (List.map (directionButton base aura.direction) [ "Left", "Right" ]))
+                    , controlBlock "Brightness" (chips (List.map (brightnessButton base aura.brightness) (List.range 0 3)))
+                    ]
                 ]
         )
 
@@ -960,42 +1089,6 @@ batteryCard maybeBattery =
         )
 
 
-displayCard : DisplayState -> Html Msg
-displayCard state =
-    card "Display"
-        (case state.error of
-            Just error ->
-                [ muted error ]
-
-            Nothing ->
-                List.map displayOutput state.outputs
-        )
-
-
-displayOutput : DisplayOutput -> Html Msg
-displayOutput output =
-    div [ class "output" ]
-        [ div [ class "row" ]
-            [ strong [] [ text output.name ]
-            , text ("  " ++ output.currentMode)
-            ]
-        , div [ class "row muted" ]
-            [ text
-                (String.fromInt (round (output.scale * 100))
-                    ++ "% scale · rotation "
-                    ++ String.fromInt output.rotation
-                )
-            ]
-        , chips (List.map (.name >> chip) (List.take 8 output.modes))
-        , if List.length output.modes > 8 then
-            div [ class "muted small" ]
-                [ text ("+" ++ String.fromInt (List.length output.modes - 8) ++ " more modes") ]
-
-          else
-            text ""
-        ]
-
-
 chargeCard : Maybe AsusState -> Html Msg
 chargeCard maybeAsus =
     card "Charge"
@@ -1007,29 +1100,41 @@ chargeCard maybeAsus =
                 [ row
                     ("Firmware mode: "
                         ++ Maybe.withDefault "unknown" (Maybe.map .currentLabel asus.charge)
+                        ++ " · read-only"
                     )
                 , row
-                    ("Kernel threshold: "
+                    ("Kernel limit: "
                         ++ Maybe.withDefault "unknown"
                             (Maybe.map (\val -> String.fromInt val ++ "%") asus.chargeThreshold)
                     )
+                , div [ class "row label" ] [ text "Set limit" ]
+                , chips (List.map (chargeLimitButton asus.chargeThreshold) [ 100, 80, 60 ])
                 , div [ class "muted small" ]
-                    [ text "These are separate controls; the effective limit is verified in M3." ]
-                , chips (List.map (.label >> chip) (Maybe.withDefault [] (Maybe.map .possible asus.charge)))
+                    [ text "Uses the kernel charge threshold and applies immediately." ]
                 ]
         )
 
 
-armouryCard : String -> Maybe ArmouryAttr -> Html Msg
-armouryCard title maybeAttr =
-    card title
+chargeLimitButton : Maybe Int -> Int -> Html Msg
+chargeLimitButton current value =
+    button
+        [ class ("chip action" ++ activeClass (Just value == current))
+        , onClick (SetChargeLimit value)
+        ]
+        [ text (String.fromInt value ++ "%") ]
+
+
+gpuCard : Maybe ArmouryAttr -> Html Msg
+gpuCard maybeAttr =
+    card "GPU mode"
         (case maybeAttr of
             Nothing ->
                 [ muted "Not available on this machine" ]
 
             Just attr ->
                 [ div [ class "big" ] [ text attr.currentLabel ]
-                , chips (List.map (.label >> chip) attr.possible)
+                , div [ class "muted small" ]
+                    [ text "Read-only in this build. Switching requires a reboot and lands with the M3 GPU control." ]
                 ]
         )
 
@@ -1074,6 +1179,14 @@ muted value =
 chips : List (Html msg) -> Html msg
 chips children =
     div [ class "chips" ] children
+
+
+controlBlock : String -> Html msg -> Html msg
+controlBlock label content =
+    div [ class "control-block" ]
+        [ div [ class "row label" ] [ text label ]
+        , content
+        ]
 
 
 chip : String -> Html msg
