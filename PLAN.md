@@ -343,10 +343,13 @@ Tauri 2 shell
 - **Exit:** switching 144↔60 Hz and brightness works from the app; external
   monitor hotplug is reflected.
 
-### M2 — Keyboard RGB
-- Effect chips, colour pickers, speed/direction, brightness.
-- Write via Aura D-Bus; live `PropertiesChanged` reconciliation.
-- Persist last colours.
+### M2 — Keyboard RGB — **implemented (2026-12-09)**
+- [x] Effect chips, colour pickers, speed/direction, brightness.
+- [x] Write via Aura D-Bus (verified live round-trip test; original colour
+  restored after the test).
+- [ ] Live `PropertiesChanged` reconciliation (the bridge already listens for
+  `state-changed`; the daemon event source is next).
+- [ ] Persist last colours.
 - **Exit:** every supported mode is settable and survives external changes.
 
 ### M3 — Power, battery, GPU

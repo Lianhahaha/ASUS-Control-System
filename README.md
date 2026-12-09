@@ -11,9 +11,11 @@ Built with **Rust + Tauri 2** on the backend and **Elm** on the frontend.
 Designed and verified on Arch-based distributions (CachyOS, EndeavourOS,
 Manjaro, Arch Linux) running **KDE Plasma Wayland**.
 
-> Status: planning / M0 scaffold. The feature set below is the committed v1
-> scope; see [`PLAN.md`](PLAN.md) for the full architecture, integration map,
-> milestones, and risks.
+> Status: M0 (live probe) and M2 (keyboard RGB) implemented. The feature set
+> below is the committed v1 scope; see [`PLAN.md`](PLAN.md) for the full
+> architecture, integration map, milestones, and risks.
+
+![ASUS Control System](docs/screenshot.png)
 
 ---
 
