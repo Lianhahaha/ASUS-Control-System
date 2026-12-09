@@ -97,11 +97,15 @@ sudo pacman -S rust cargo tauri-cli elm-compiler webkit2gtk-4.1 \
 Development:
 
 ```bash
-# compile the Elm UI
-elm make ui/src/Main.elm --output=ui/ui.js
+# compile the Elm UI and launch the app
+./scripts/dev.sh
 
-# run the desktop app
+# or run the steps separately
+./scripts/build-ui.sh
 cargo tauri dev
+
+# rebuild the Elm UI whenever a source file changes
+./scripts/watch-ui.sh
 ```
 
 Packaging work (PKGBUILD, `.desktop`, icons) lands in M4.
