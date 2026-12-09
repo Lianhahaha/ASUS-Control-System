@@ -14,7 +14,13 @@ type alias Model =
     { state : LoadState
     , busy : Bool
     , error : Maybe String
+    , colourTarget : ColourTarget
     }
+
+
+type ColourTarget
+    = Primary
+    | Secondary
 
 
 type LoadState
@@ -27,11 +33,19 @@ type Msg
     = GotMessage Json.Value
     | Reload
     | SetAura AuraRequest
+    | ChooseColourTarget ColourTarget
+    | PresetColour ColourTarget ( Int, Int, Int )
 
 
 init : () -> ( Model, Cmd Msg )
 init _ =
-    ( { state = Loading, busy = True, error = Nothing }, Api.requestSnapshot )
+    ( { state = Loading
+      , busy = True
+      , error = Nothing
+      , colourTarget = Primary
+      }
+    , Api.requestSnapshot
+    )
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -97,6 +111,17 @@ update msg model =
         SetAura request ->
             ( { model | busy = True, error = Nothing }, Api.setAura request )
 
+        ChooseColourTarget target ->
+            ( { model | colourTarget = target }, Cmd.none )
+
+        PresetColour target ( red, green, blue ) ->
+            case currentAura model of
+                Just aura ->
+                    commitColour model aura target ( red, green, blue )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
 
 subscriptions : Model -> Sub Msg
 subscriptions _ =
@@ -127,7 +152,7 @@ view model =
             Ready snapshot ->
                 div []
                     [ viewErrorBanner model.error
-                    , viewDashboard snapshot
+                    , viewDashboard model snapshot
                     ]
         ]
 
@@ -182,8 +207,8 @@ viewErrorBanner maybeError =
                 ]
 
 
-viewDashboard : Snapshot -> Html Msg
-viewDashboard snapshot =
+viewDashboard : Model -> Snapshot -> Html Msg
+viewDashboard model snapshot =
     div []
         [ div [ class "meta" ]
             [ span [ class ("dot " ++ availabilityClass snapshot.capabilities.asusd) ] []
@@ -193,7 +218,7 @@ viewDashboard snapshot =
             ]
         , section [ class "grid" ]
             [ profileCard snapshot.asus
-            , keyboardCard snapshot.asus
+            , keyboardCard model snapshot.asus
             , batteryCard snapshot.battery
             , displayCard snapshot.display
             , chargeCard snapshot.asus
@@ -220,8 +245,8 @@ profileCard maybeAsus =
         )
 
 
-keyboardCard : Maybe AsusState -> Html Msg
-keyboardCard maybeAsus =
+keyboardCard : Model -> Maybe AsusState -> Html Msg
+keyboardCard model maybeAsus =
     card "Keyboard RGB"
         (case Maybe.andThen .aura maybeAsus of
             Nothing ->
@@ -231,6 +256,12 @@ keyboardCard maybeAsus =
                 let
                     base =
                         auraRequest aura
+
+                    target =
+                        model.colourTarget
+
+                    ( red, green, blue ) =
+                        currentColour target model
                 in
                 [ div [ class "big" ] [ text aura.modeLabel ]
                 , div [ class "row" ]
@@ -239,16 +270,36 @@ keyboardCard maybeAsus =
                     ]
                 , div [ class "row label" ] [ text "Effect" ]
                 , chips (List.map (auraModeButton base aura.mode) aura.modes)
+                , div [ class "colour-editor" ]
+                    [ div [ class "colour-preview", style "background" (previewGradient aura target ( red, green, blue )) ] []
+                    , div [ class "colour-head" ]
+                        [ div [ class "colour-tabs" ]
+                            [ colourTab Primary "Primary" target
+                            , colourTab Secondary "Secondary" target
+                            ]
+                        , span [ class "colour-hex" ] [ text (hexOf [ red, green, blue ]) ]
+                        ]
+                    , rgbSliders target base ( red, green, blue )
+                    , div [ class "preset-row" ] (List.map (presetSwatch target) colourPresets)
+                    , div [ class "muted small" ]
+                        [ text
+                            (if sameTarget target Secondary then
+                                "Secondary is used by the Breathe effect."
+
+                             else
+                                "Primary is used by Static, Breathe, and Pulse."
+                            )
+                        ]
+                    , if aura.mode == 2 || aura.mode == 3 then
+                        div [ class "muted small" ] [ text "Rainbow effects ignore the selected colours." ]
+
+                      else
+                        text ""
+                    ]
                 , div [ class "row label" ] [ text "Speed" ]
                 , chips (List.map (speedButton base aura.speed) [ "Low", "Med", "High" ])
                 , div [ class "row label" ] [ text "Direction" ]
                 , chips (List.map (directionButton base aura.direction) [ "Left", "Right" ])
-                , div [ class "row label" ] [ text "Colours" ]
-                , div [ class "row" ]
-                    [ colorInput (hexOf aura.colour1) (\hex -> { base | colour1 = hexToRgb hex })
-                    , colorInput (hexOf aura.colour2) (\hex -> { base | colour2 = hexToRgb hex })
-                    , text " primary / secondary"
-                    ]
                 , div [ class "row label" ] [ text "Brightness" ]
                 , chips (List.map (brightnessButton base aura.brightness) (List.range 0 3))
                 ]
@@ -522,13 +573,189 @@ activeClass active =
         ""
 
 
-colorInput : String -> (String -> AuraRequest) -> Html Msg
-colorInput current makeRequest =
-    input
-        [ type_ "color"
-        , value current
-        , class "color-input"
-        , on "change" (Json.map (SetAura << makeRequest) Json.string)
+commitColour : Model -> AuraState -> ColourTarget -> ( Int, Int, Int ) -> ( Model, Cmd Msg )
+commitColour model aura target ( red, green, blue ) =
+    let
+        base =
+            auraRequest aura
+
+        request =
+            case target of
+                Primary ->
+                    { base | colour1 = [ red, green, blue ] }
+
+                Secondary ->
+                    { base | colour2 = [ red, green, blue ] }
+    in
+    ( { model | busy = True, error = Nothing }, Api.setAura request )
+
+
+currentAura : Model -> Maybe AuraState
+currentAura model =
+    case model.state of
+        Ready snapshot ->
+            Maybe.andThen .aura snapshot.asus
+
+        _ ->
+            Nothing
+
+
+currentColour : ColourTarget -> Model -> ( Int, Int, Int )
+currentColour target model =
+    case currentAura model of
+        Just aura ->
+            tupleFromList
+                (case target of
+                    Primary ->
+                        aura.colour1
+
+                    Secondary ->
+                        aura.colour2
+                )
+
+        Nothing ->
+            ( 255, 255, 255 )
+
+
+setChannel : Int -> Int -> ( Int, Int, Int ) -> ( Int, Int, Int )
+setChannel channelIndex value ( red, green, blue ) =
+    case channelIndex of
+        0 ->
+            ( value, green, blue )
+
+        1 ->
+            ( red, value, blue )
+
+        _ ->
+            ( red, green, value )
+
+
+tupleFromList : List Int -> ( Int, Int, Int )
+tupleFromList rgb =
+    ( channel 0 rgb, channel 1 rgb, channel 2 rgb )
+
+
+tupleToList : ( Int, Int, Int ) -> List Int
+tupleToList ( red, green, blue ) =
+    [ red, green, blue ]
+
+
+sameTarget : ColourTarget -> ColourTarget -> Bool
+sameTarget left right =
+    case ( left, right ) of
+        ( Primary, Primary ) ->
+            True
+
+        ( Secondary, Secondary ) ->
+            True
+
+        _ ->
+            False
+
+
+colourTab : ColourTarget -> String -> ColourTarget -> Html Msg
+colourTab value label current =
+    button
+        [ class ("colour-tab" ++ activeClass (sameTarget value current))
+        , onClick (ChooseColourTarget value)
+        ]
+        [ text label ]
+
+
+previewGradient : AuraState -> ColourTarget -> ( Int, Int, Int ) -> String
+previewGradient aura target ( red, green, blue ) =
+    if aura.mode == 1 then
+        "linear-gradient(90deg, "
+            ++ rgbString aura.colour1
+            ++ " 0%, "
+            ++ rgbString aura.colour1
+            ++ " 45%, "
+            ++ rgbString aura.colour2
+            ++ " 55%, "
+            ++ rgbString aura.colour2
+            ++ " 100%)"
+
+    else
+        rgbString [ red, green, blue ]
+
+
+rgbSliders : ColourTarget -> AuraRequest -> ( Int, Int, Int ) -> Html Msg
+rgbSliders target base ( red, green, blue ) =
+    div [ class "rgb-sliders" ]
+        [ rgbRow target base 0 "R" red ( red, green, blue )
+        , rgbRow target base 1 "G" green ( red, green, blue )
+        , rgbRow target base 2 "B" blue ( red, green, blue )
+        ]
+
+
+rgbRow : ColourTarget -> AuraRequest -> Int -> String -> Int -> ( Int, Int, Int ) -> Html Msg
+rgbRow target base channelIndex label current ( red, green, blue ) =
+    let
+        ( low, high ) =
+            case channelIndex of
+                0 ->
+                    ( rgbString [ 0, green, blue ], rgbString [ 255, green, blue ] )
+
+                1 ->
+                    ( rgbString [ red, 0, blue ], rgbString [ red, 255, blue ] )
+
+                _ ->
+                    ( rgbString [ red, green, 0 ], rgbString [ red, green, 255 ] )
+
+        onValue valueString =
+            let
+                value =
+                    clamp 0 255 (Maybe.withDefault current (String.toInt valueString))
+
+                ( nextRed, nextGreen, nextBlue ) =
+                    setChannel channelIndex value ( red, green, blue )
+
+                request =
+                    case target of
+                        Primary ->
+                            { base | colour1 = [ nextRed, nextGreen, nextBlue ] }
+
+                        Secondary ->
+                            { base | colour2 = [ nextRed, nextGreen, nextBlue ] }
+            in
+            SetAura request
+    in
+    div [ class "rgb-row" ]
+        [ span [ class ("rgb-label channel-" ++ String.toLower label) ] [ text label ]
+        , input
+            [ type_ "range"
+            , Html.Attributes.min "0"
+            , Html.Attributes.max "255"
+            , value (String.fromInt current)
+            , class "rgb-slider"
+            , style "background" ("linear-gradient(90deg, " ++ low ++ ", " ++ high ++ ")")
+            , on "change" (Json.map onValue Json.string)
+            ]
+            []
+        , span [ class "rgb-value" ] [ text (String.fromInt current) ]
+        ]
+
+
+colourPresets : List ( String, ( Int, Int, Int ) )
+colourPresets =
+    [ ( "ASUS orange", ( 255, 66, 0 ) )
+    , ( "Red", ( 255, 40, 40 ) )
+    , ( "Green", ( 40, 220, 120 ) )
+    , ( "Cyan", ( 0, 170, 255 ) )
+    , ( "Blue", ( 70, 90, 255 ) )
+    , ( "Purple", ( 160, 90, 255 ) )
+    , ( "Pink", ( 255, 80, 180 ) )
+    , ( "White", ( 255, 255, 255 ) )
+    ]
+
+
+presetSwatch : ColourTarget -> ( String, ( Int, Int, Int ) ) -> Html Msg
+presetSwatch target ( name, ( red, green, blue ) ) =
+    button
+        [ class "preset-swatch"
+        , style "background" (rgbString [ red, green, blue ])
+        , Html.Attributes.title name
+        , onClick (PresetColour target ( red, green, blue ))
         ]
         []
 
