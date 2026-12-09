@@ -1,0 +1,29 @@
+# Rust / Tauri
+/src-tauri/target/
+/target/
+
+# Elm
+/ui/elm-stuff/
+/ui/ui.js
+/ui/ui.js.map
+
+# Build output
+/dist/
+/build/
+*.AppImage
+*.deb
+*.rpm
+*.pkg.tar.zst
+
+# Tooling
+node_modules/
+.bun/
+.env
+.env.*
+!.env.example
+
+# Editors / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
