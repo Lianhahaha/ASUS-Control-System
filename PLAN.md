@@ -281,9 +281,10 @@ Tauri 2 shell
   **Verified in M0:** current = 1 = **80%**; possible values map to
   `0 100% · 1 80% · 2 60%`.
 - **Important:** the firmware charge mode and the kernel
-  `ChargeControlEndThreshold` are separate controls. On this machine the
-  firmware mode is 80% while the kernel threshold is 100%; M0 exposes both and
-  labels the ambiguity. M3 must determine which one actually governs charging.
+  `ChargeControlEndThreshold` are separate controls. **Verified in M3:** writing
+  the firmware `ChargeMode` returns `org.freedesktop.DBus.Error.NotSupported`
+  (read-only on this daemon). The kernel threshold is writable and is the
+  control the app exposes, with a range of 20–100%.
 - `/xyz/ljones/asus_armoury/dgpu_disable` → `CurrentValue` 0/1,
   `QueuedGpuValue` + `ApplyQueuedGpuValue()`. Requires logout/reboot.
 
@@ -379,11 +380,14 @@ Tauri 2 shell
 - [ ] Persist last colours.
 - **Exit:** every supported mode is settable and survives external changes.
 
-### M3 — Power, battery, GPU
-- Profile switcher + AC/battery preferences.
-- Charge limit presets + custom threshold (if verified).
-- dGPU toggle with confirmation and reboot messaging.
-- Battery health panel.
+### M3 — Power, battery, GPU — **partially complete (2026-12-09)**
+- [x] Performance-profile switching via `PlatformProfile` (round-trip tested).
+- [x] Kernel charge limit via `ChargeControlEndThreshold` (round-trip tested;
+  firmware `ChargeMode` is read-only and shown as information only).
+- [x] Battery health panel.
+- [ ] dGPU toggle with confirmation/reboot messaging (card is explicitly
+  read-only until this lands).
+- [ ] AC/battery profile preference editing.
 - **Exit:** all writes reflected by `asusctl`/sysfs and after reboot.
 
 ### M4 — Polish & package
@@ -426,7 +430,7 @@ Tauri 2 shell
 | `power-profiles-daemon` also writes `platform_profile` | High | Pick one owner (see decision D3) |
 | KDE-only display provider | Medium | Isolate behind `display` trait; add X11/wlroots later |
 | Display change black-screens or resets layout | Medium | Atomic kscreen call + revert timer + saved previous config |
-| Charge limit has two mechanisms (ChargeMode vs kernel threshold) | Medium | Both verified present (80% vs 100%); M0 exposes both, M3 determines the effective path |
+| Charge limit has two mechanisms (ChargeMode vs kernel threshold) | Medium | Resolved in M3: firmware mode is read-only; the app exposes the writable kernel threshold |
 | dGPU disable can break graphics until reboot | Medium | Confirmation, AC-only, clear instructions |
 | `asusctl leds get` disagrees with sysfs/D-Bus | Low | Trust D-Bus; verify in M0 |
 | Fan curves may be absent on some models | Low | Detect the interface; show unsupported instead of faking it |

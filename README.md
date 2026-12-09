@@ -14,10 +14,17 @@ available on a particular model are hidden or disabled instead of failing at
 click time.
 
 > Status: M0 (live probe), M1 (Display & Appearance), and M2 (keyboard RGB)
-> are implemented. Power/battery and GPU write controls are next. See
+> are implemented, along with live profile switching and the kernel charge
+> limit. The GPU toggle is intentionally read-only until M3. See
 > [`PLAN.md`](PLAN.md) for the architecture and roadmap.
 
-![ASUS Control System](docs/screenshot.png)
+**Overview**
+
+![Overview](docs/screenshot.png)
+
+**Display & Appearance**
+
+![Display & Appearance](docs/display.png)
 
 ---
 
@@ -42,10 +49,10 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
 - **Display & Appearance** — refresh rate, resolution, scale, screen
   brightness, desktop wallpaper, lock-screen wallpaper, global theme, colour
   scheme, Plasma style, icons, cursors, and night light.
-- **Power & battery** — live performance profile and battery health; profile
-  and charge-limit write controls land in M3.
-- **GPU** — current internal/hybrid/dGPU mode is reported; the toggle lands in
-  M3.
+- **Power & battery** — live performance-profile switching, kernel charge
+  limit (60/80/100%), and battery health.
+- **GPU** — current internal/hybrid/dGPU mode is reported; switching is
+  explicitly read-only in this build because it requires a reboot.
 - **Overview** — model, kernel, daemon version, battery, profile, and the
   capability report.
 - **Capability-driven UI** — probe the machine at startup and render only what
@@ -134,7 +141,8 @@ KDE Wayland-specific; the architecture leaves room for other sessions later.
 - **M1 — done.** Display & Appearance: refresh, resolution, scale, brightness,
   wallpaper, lock screen, themes, and night light.
 - **M2 — done.** Keyboard RGB: effects, colours, brightness.
-- **M3** Power/battery/GPU: profile and charge-limit writes, dGPU toggle.
+- **M3 — in progress.** Profile and charge-limit writes are shipped; the dGPU
+  toggle remains.
 - **M4** Polish: presets, tray, Arch packaging (local installer already ships).
 - **M5** Extras: audio, network, sensors.
 
