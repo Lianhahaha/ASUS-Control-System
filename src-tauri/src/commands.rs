@@ -67,6 +67,21 @@ pub async fn get_snapshot() -> Result<Snapshot, AppError> {
 }
 
 #[tauri::command]
+pub async fn set_aura_live(request: AuraRequest) -> Result<(), AppError> {
+    asus::set_aura_colour(request).await
+}
+
+#[tauri::command]
+pub async fn set_brightness_live(percent: u32) -> Result<(), AppError> {
+    display::set_brightness_live(percent).await
+}
+
+#[tauri::command]
+pub async fn set_night_light_live(request: NightLightRequest) -> Result<(), AppError> {
+    appearance::set_night_light(request.enabled, request.temperature)
+}
+
+#[tauri::command]
 pub async fn set_wallpaper(path: String) -> Result<Snapshot, AppError> {
     appearance::set_wallpaper(&path)?;
     get_snapshot().await
@@ -229,6 +244,64 @@ mod tests {
             tauri::async_runtime::block_on(super::set_brightness(brightness))
                 .expect("brightness no-op");
         }
+    }
+
+    #[test]
+    #[ignore = "changes keyboard RGB; run explicitly on the target machine"]
+    fn aura_colour_live_round_trip() {
+        let before = tauri::async_runtime::block_on(super::get_snapshot())
+            .expect("snapshot")
+            .asus
+            .expect("asusd")
+            .aura
+            .expect("aura");
+
+        let request = super::AuraRequest {
+            mode: before.mode,
+            colour1: [0, 128, 255],
+            colour2: before.colour2,
+            speed: before.speed.clone(),
+            direction: before.direction.clone(),
+            brightness: before.brightness,
+        };
+
+        let result = tauri::async_runtime::block_on(super::set_aura_live(request)).and_then(|_| {
+            let after = tauri::async_runtime::block_on(super::get_snapshot())
+                .expect("snapshot after")
+                .asus
+                .expect("asusd")
+                .aura
+                .expect("aura");
+            if after.colour1 == [0, 128, 255] {
+                Ok(())
+            } else {
+                Err(crate::error::AppError::new(format!(
+                    "expected [0, 128, 255], got {:?}",
+                    after.colour1
+                )))
+            }
+        });
+
+        let restore = super::AuraRequest {
+            mode: before.mode,
+            colour1: before.colour1,
+            colour2: before.colour2,
+            speed: before.speed,
+            direction: before.direction,
+            brightness: before.brightness,
+        };
+        tauri::async_runtime::block_on(super::set_aura(restore)).expect("restore original RGB");
+
+        result.expect("live aura colour");
+    }
+
+    #[test]
+    #[ignore = "touches screen brightness; run explicitly on the target machine"]
+    fn brightness_live_round_trip() {
+        let snapshot = tauri::async_runtime::block_on(super::get_snapshot()).expect("snapshot");
+        let current = snapshot.display.brightness.unwrap_or(50);
+        tauri::async_runtime::block_on(crate::providers::display::set_brightness_live(current))
+            .expect("live brightness no-op");
     }
 
     #[test]

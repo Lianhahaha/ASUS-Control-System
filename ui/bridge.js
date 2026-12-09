@@ -56,6 +56,25 @@
           await snapshot("set_aura", { request: message.data });
           break;
 
+        case "setAuraLive":
+          await tauri.core.invoke("set_aura_live", { request: message.data });
+          break;
+
+        case "setBrightnessLive":
+          await tauri.core.invoke("set_brightness_live", {
+            percent: message.percent
+          });
+          break;
+
+        case "setNightLightLive":
+          await tauri.core.invoke("set_night_light_live", {
+            request: {
+              enabled: message.enabled,
+              temperature: message.temperature
+            }
+          });
+          break;
+
         case "setWallpaper":
           await snapshot("set_wallpaper", { path: message.path });
           break;

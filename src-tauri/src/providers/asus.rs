@@ -155,22 +155,33 @@ pub async fn set_aura(request: AuraRequest) -> Result<(), AppError> {
     let connection = Connection::system().await?;
     let aura = AuraProxy::new(&connection).await?;
 
-    let data = (
-        0u32,
-        request.mode,
-        (request.colour1[0], request.colour1[1], request.colour1[2]),
-        (request.colour2[0], request.colour2[1], request.colour2[2]),
-        request.speed,
-        request.direction,
-    );
-
     // The mode data carries the effect and colours; the mode property is the
     // authoritative selector, so write data first and then select the mode.
-    aura.set_led_mode_data(data).await?;
+    aura.set_led_mode_data(aura_data(&request)).await?;
     aura.set_led_mode(request.mode).await?;
     aura.set_brightness(request.brightness).await?;
 
     Ok(())
+}
+
+/// Fast path used while a colour slider is being dragged. Only the mode data
+/// changes, so avoid two extra D-Bus property writes per input event.
+pub async fn set_aura_colour(request: AuraRequest) -> Result<(), AppError> {
+    let connection = Connection::system().await?;
+    let aura = AuraProxy::new(&connection).await?;
+    aura.set_led_mode_data(aura_data(&request)).await?;
+    Ok(())
+}
+
+fn aura_data(request: &AuraRequest) -> LedModeData {
+    (
+        0,
+        request.mode,
+        (request.colour1[0], request.colour1[1], request.colour1[2]),
+        (request.colour2[0], request.colour2[1], request.colour2[2]),
+        request.speed.clone(),
+        request.direction.clone(),
+    )
 }
 
 async fn read_aura(connection: &Connection) -> Result<AuraState, AppError> {

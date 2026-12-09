@@ -6,7 +6,7 @@ import Browser.Events
 import Decode
 import Html exposing (..)
 import Html.Attributes exposing (alt, class, selected, src, style, type_, value)
-import Html.Events exposing (on, onClick)
+import Html.Events exposing (on, onClick, onInput)
 import Json.Decode as Json
 import Types exposing (..)
 
@@ -17,12 +17,19 @@ type alias Model =
     , error : Maybe String
     , colourTarget : ColourTarget
     , page : Page
+    , editing : Maybe Editor
     }
 
 
 type ColourTarget
     = Primary
     | Secondary
+
+
+type Editor
+    = ColourEditor
+    | BrightnessEditor
+    | NightLightEditor
 
 
 type Page
@@ -55,6 +62,12 @@ type Msg
     | SetDisplayScale String Float
     | SetBrightness Int
     | GoToPage Page
+    | LiveColour ColourTarget Int String
+    | FocusColour ColourTarget
+    | FocusEditor Editor
+    | BlurEditor
+    | LiveBrightness Int
+    | LiveNightLight Bool String
     | NoOp
 
 
@@ -65,6 +78,7 @@ init _ =
       , error = Nothing
       , colourTarget = Primary
       , page = Overview
+      , editing = Nothing
       }
     , Api.requestSnapshot
     )
@@ -171,6 +185,89 @@ update msg model =
 
         GoToPage page ->
             ( { model | page = page }, Cmd.none )
+
+        FocusColour target ->
+            ( { model | colourTarget = target, editing = Just ColourEditor }, Cmd.none )
+
+        FocusEditor editor ->
+            ( { model | editing = Just editor }, Cmd.none )
+
+        BlurEditor ->
+            ( { model | editing = Nothing }, Cmd.none )
+
+        LiveColour target channelIndex valueString ->
+            if not (sameEditor model.editing ColourEditor) then
+                ( model, Cmd.none )
+
+            else
+                case currentAura model of
+                    Just aura ->
+                        let
+                            ( currentRed, currentGreen, currentBlue ) =
+                                currentColour target model
+
+                            currentValue =
+                                case channelIndex of
+                                    0 ->
+                                        currentRed
+
+                                    1 ->
+                                        currentGreen
+
+                                    _ ->
+                                        currentBlue
+
+                            value =
+                                clamp 0 255
+                                    (Maybe.withDefault currentValue
+                                        (String.toInt valueString)
+                                    )
+
+                            ( red, green, blue ) =
+                                setChannel channelIndex value
+                                    ( currentRed, currentGreen, currentBlue )
+
+                            base =
+                                auraRequest aura
+
+                            request =
+                                case target of
+                                    Primary ->
+                                        { base | colour1 = [ red, green, blue ] }
+
+                                    Secondary ->
+                                        { base | colour2 = [ red, green, blue ] }
+                        in
+                        ( updateAuraColour target ( red, green, blue ) model
+                        , Api.setAuraLive request
+                        )
+
+                    Nothing ->
+                        ( model, Cmd.none )
+
+        LiveBrightness percent ->
+            if not (sameEditor model.editing BrightnessEditor) then
+                ( model, Cmd.none )
+
+            else
+                let
+                    value =
+                        clamp 1 100 percent
+                in
+                ( updateBrightness value model, Api.setBrightnessLive value )
+
+        LiveNightLight enabled raw ->
+            if not (sameEditor model.editing NightLightEditor) then
+                ( model, Cmd.none )
+
+            else
+                let
+                    temperature =
+                        clamp 2500 6500 (Maybe.withDefault 6500 (String.toInt raw))
+                in
+                ( updateNightLight enabled temperature model
+                , Api.setNightLightLive enabled temperature
+                )
 
         NoOp ->
             ( model, Cmd.none )
@@ -411,6 +508,7 @@ monitorOutput output =
         , div [ class "row label" ] [ text "Resolution" ]
         , select
             [ class "select"
+            , value (Maybe.withDefault "" (Maybe.map .id (currentModeOf output)))
             , on "change" (Json.map (SetDisplayMode output.name) Json.string)
             ]
             (List.map (resolutionOption output) (resolutionModes output))
@@ -429,7 +527,7 @@ currentModeOf output =
 refreshModes : DisplayOutput -> List DisplayMode
 refreshModes output =
     let
-        sameResolution mode =
+        matchesCurrentResolution mode =
             case currentModeOf output of
                 Just current ->
                     mode.width == current.width && mode.height == current.height
@@ -438,24 +536,50 @@ refreshModes output =
                     True
     in
     output.modes
-        |> List.filter sameResolution
+        |> List.filter matchesCurrentResolution
         |> List.sortWith (\left right -> compare right.refresh left.refresh)
         |> uniqueBy (\mode -> round mode.refresh)
 
 
 resolutionModes : DisplayOutput -> List DisplayMode
 resolutionModes output =
-    output.modes
-        |> List.sortWith
-            (\left right ->
-                case compare (right.width * right.height) (left.width * left.height) of
-                    EQ ->
-                        compare right.refresh left.refresh
+    let
+        sorted =
+            output.modes
+                |> List.sortWith
+                    (\left right ->
+                        case compare (right.width * right.height) (left.width * left.height) of
+                            EQ ->
+                                compare right.refresh left.refresh
 
-                    other ->
-                        other
-            )
-        |> uniqueBy (\mode -> ( mode.width, mode.height ))
+                            other ->
+                                other
+                    )
+                |> uniqueBy (\mode -> ( mode.width, mode.height ))
+    in
+    case currentModeOf output of
+        Just current ->
+            if List.any (\mode -> sameResolution mode current) sorted then
+                List.map
+                    (\mode ->
+                        if sameResolution mode current then
+                            current
+
+                        else
+                            mode
+                    )
+                    sorted
+
+            else
+                current :: sorted
+
+        Nothing ->
+            sorted
+
+
+sameResolution : DisplayMode -> DisplayMode -> Bool
+sameResolution left right =
+    left.width == right.width && left.height == right.height
 
 
 uniqueBy : (a -> comparable) -> List a -> List a
@@ -523,11 +647,10 @@ brightnessCard state =
             , Html.Attributes.max "100"
             , value (String.fromInt (Maybe.withDefault 50 state.brightness))
             , class "slider"
-            , on "change"
-                (Json.map
-                    (\raw -> SetBrightness (Maybe.withDefault 50 (String.toInt raw)))
-                    Json.string
-                )
+            , onInput
+                (\raw -> LiveBrightness (Maybe.withDefault 50 (String.toInt raw)))
+            , on "focus" (Json.succeed (FocusEditor BrightnessEditor))
+            , on "blur" (Json.succeed BlurEditor)
             ]
             []
         , div [ class "row muted small" ] [ text "Applied through KDE PowerDevil." ]
@@ -709,15 +832,9 @@ nightLightCard night =
                 , Html.Attributes.step "100"
                 , value (String.fromInt night.temperature)
                 , class "slider"
-                , on "change"
-                    (Json.map
-                        (\raw ->
-                            SetNightLight
-                                night.enabled
-                                (Maybe.withDefault night.temperature (String.toInt raw))
-                        )
-                        Json.string
-                    )
+                , on "change" (Json.map (LiveNightLight night.enabled) Json.string)
+                , on "focus" (Json.succeed (FocusEditor NightLightEditor))
+                , on "blur" (Json.succeed BlurEditor)
                 ]
                 []
             , span [ class "muted small" ] [ text "Cool" ]
@@ -786,7 +903,7 @@ keyboardCard model maybeAsus =
                             ]
                         , span [ class "colour-hex" ] [ text (hexOf [ red, green, blue ]) ]
                         ]
-                    , rgbSliders target base ( red, green, blue )
+                    , rgbSliders target ( red, green, blue )
                     , div [ class "preset-row" ] (List.map (presetSwatch target) colourPresets)
                     , div [ class "muted small" ]
                         [ text
@@ -1124,6 +1241,101 @@ currentColour target model =
             ( 255, 255, 255 )
 
 
+sameEditor : Maybe Editor -> Editor -> Bool
+sameEditor current wanted =
+    case ( current, wanted ) of
+        ( Just ColourEditor, ColourEditor ) ->
+            True
+
+        ( Just BrightnessEditor, BrightnessEditor ) ->
+            True
+
+        ( Just NightLightEditor, NightLightEditor ) ->
+            True
+
+        _ ->
+            False
+
+
+updateAuraColour : ColourTarget -> ( Int, Int, Int ) -> Model -> Model
+updateAuraColour target ( red, green, blue ) model =
+    case model.state of
+        Ready snapshot ->
+            case snapshot.asus of
+                Just asus ->
+                    case asus.aura of
+                        Just aura ->
+                            let
+                                nextAura =
+                                    case target of
+                                        Primary ->
+                                            { aura | colour1 = [ red, green, blue ] }
+
+                                        Secondary ->
+                                            { aura | colour2 = [ red, green, blue ] }
+                            in
+                            { model
+                                | state =
+                                    Ready
+                                        { snapshot
+                                            | asus = Just { asus | aura = Just nextAura }
+                                        }
+                            }
+
+                        Nothing ->
+                            model
+
+                Nothing ->
+                    model
+
+        _ ->
+            model
+
+
+updateBrightness : Int -> Model -> Model
+updateBrightness value model =
+    case model.state of
+        Ready snapshot ->
+            let
+                display =
+                    snapshot.display
+            in
+            { model
+                | state =
+                    Ready
+                        { snapshot
+                            | display = { display | brightness = Just value }
+                        }
+            }
+
+        _ ->
+            model
+
+
+updateNightLight : Bool -> Int -> Model -> Model
+updateNightLight enabled temperature model =
+    case model.state of
+        Ready snapshot ->
+            let
+                appearance =
+                    snapshot.appearance
+            in
+            { model
+                | state =
+                    Ready
+                        { snapshot
+                            | appearance =
+                                { appearance
+                                    | nightLight =
+                                        { enabled = enabled, temperature = temperature }
+                                }
+                        }
+            }
+
+        _ ->
+            model
+
+
 setChannel : Int -> Int -> ( Int, Int, Int ) -> ( Int, Int, Int )
 setChannel channelIndex value ( red, green, blue ) =
     case channelIndex of
@@ -1186,17 +1398,17 @@ previewGradient aura target ( red, green, blue ) =
         rgbString [ red, green, blue ]
 
 
-rgbSliders : ColourTarget -> AuraRequest -> ( Int, Int, Int ) -> Html Msg
-rgbSliders target base ( red, green, blue ) =
+rgbSliders : ColourTarget -> ( Int, Int, Int ) -> Html Msg
+rgbSliders target ( red, green, blue ) =
     div [ class "rgb-sliders" ]
-        [ rgbRow target base 0 "R" red ( red, green, blue )
-        , rgbRow target base 1 "G" green ( red, green, blue )
-        , rgbRow target base 2 "B" blue ( red, green, blue )
+        [ rgbRow target 0 "R" red ( red, green, blue )
+        , rgbRow target 1 "G" green ( red, green, blue )
+        , rgbRow target 2 "B" blue ( red, green, blue )
         ]
 
 
-rgbRow : ColourTarget -> AuraRequest -> Int -> String -> Int -> ( Int, Int, Int ) -> Html Msg
-rgbRow target base channelIndex label current ( red, green, blue ) =
+rgbRow : ColourTarget -> Int -> String -> Int -> ( Int, Int, Int ) -> Html Msg
+rgbRow target channelIndex label current ( red, green, blue ) =
     let
         ( low, high ) =
             case channelIndex of
@@ -1208,24 +1420,6 @@ rgbRow target base channelIndex label current ( red, green, blue ) =
 
                 _ ->
                     ( rgbString [ red, green, 0 ], rgbString [ red, green, 255 ] )
-
-        onValue valueString =
-            let
-                value =
-                    clamp 0 255 (Maybe.withDefault current (String.toInt valueString))
-
-                ( nextRed, nextGreen, nextBlue ) =
-                    setChannel channelIndex value ( red, green, blue )
-
-                request =
-                    case target of
-                        Primary ->
-                            { base | colour1 = [ nextRed, nextGreen, nextBlue ] }
-
-                        Secondary ->
-                            { base | colour2 = [ nextRed, nextGreen, nextBlue ] }
-            in
-            SetAura request
     in
     div [ class "rgb-row" ]
         [ span [ class ("rgb-label channel-" ++ String.toLower label) ] [ text label ]
@@ -1236,7 +1430,9 @@ rgbRow target base channelIndex label current ( red, green, blue ) =
             , value (String.fromInt current)
             , class "rgb-slider"
             , style "background" ("linear-gradient(90deg, " ++ low ++ ", " ++ high ++ ")")
-            , on "change" (Json.map onValue Json.string)
+            , onInput (LiveColour target channelIndex)
+            , on "focus" (Json.succeed (FocusColour target))
+            , on "blur" (Json.succeed BlurEditor)
             ]
             []
         , span [ class "rgb-value" ] [ text (String.fromInt current) ]

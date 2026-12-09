@@ -2,7 +2,9 @@ port module Api exposing
     ( pickWallpaper
     , requestSnapshot
     , setAura
+    , setAuraLive
     , setBrightness
+    , setBrightnessLive
     , setColorScheme
     , setCursorTheme
     , setDesktopTheme
@@ -12,6 +14,7 @@ port module Api exposing
     , setLockWallpaper
     , setLookandfeel
     , setNightLight
+    , setNightLightLive
     , setWallpaper
     , toElm
     )
@@ -37,18 +40,31 @@ setAura request =
     fromElm
         (Encode.object
             [ ( "kind", Encode.string "setAura" )
-            , ( "data"
-              , Encode.object
-                    [ ( "mode", Encode.int request.mode )
-                    , ( "colour1", Encode.list Encode.int request.colour1 )
-                    , ( "colour2", Encode.list Encode.int request.colour2 )
-                    , ( "speed", Encode.string request.speed )
-                    , ( "direction", Encode.string request.direction )
-                    , ( "brightness", Encode.int request.brightness )
-                    ]
-              )
+            , ( "data", auraValue request )
             ]
         )
+
+
+setAuraLive : AuraRequest -> Cmd msg
+setAuraLive request =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setAuraLive" )
+            , ( "data", auraValue request )
+            ]
+        )
+
+
+auraValue : AuraRequest -> Encode.Value
+auraValue request =
+    Encode.object
+        [ ( "mode", Encode.int request.mode )
+        , ( "colour1", Encode.list Encode.int request.colour1 )
+        , ( "colour2", Encode.list Encode.int request.colour2 )
+        , ( "speed", Encode.string request.speed )
+        , ( "direction", Encode.string request.direction )
+        , ( "brightness", Encode.int request.brightness )
+        ]
 
 
 setWallpaper : String -> Cmd msg
@@ -179,5 +195,26 @@ setBrightness percent =
         (Encode.object
             [ ( "kind", Encode.string "setBrightness" )
             , ( "percent", Encode.int percent )
+            ]
+        )
+
+
+setBrightnessLive : Int -> Cmd msg
+setBrightnessLive percent =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setBrightnessLive" )
+            , ( "percent", Encode.int percent )
+            ]
+        )
+
+
+setNightLightLive : Bool -> Int -> Cmd msg
+setNightLightLive enabled temperature =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setNightLightLive" )
+            , ( "enabled", Encode.bool enabled )
+            , ( "temperature", Encode.int temperature )
             ]
         )

@@ -1,9 +1,58 @@
 use std::process::Command;
 
 use serde::Deserialize;
+use zbus::Connection;
 
 use crate::error::AppError;
 use crate::model::{DisplayMode, DisplayOutput, DisplayState};
+
+#[zbus::proxy(
+    interface = "org.kde.ScreenBrightness",
+    default_service = "org.kde.ScreenBrightness",
+    default_path = "/org/kde/ScreenBrightness"
+)]
+trait ScreenBrightness {
+    #[zbus(property)]
+    #[zbus(name = "DisplaysDBusNames")]
+    fn displays_dbus_names(&self) -> zbus::Result<Vec<String>>;
+}
+
+#[zbus::proxy(
+    interface = "org.kde.ScreenBrightness.Display",
+    default_service = "org.kde.ScreenBrightness"
+)]
+trait BrightnessDisplay {
+    #[zbus(name = "SetBrightness")]
+    fn set_brightness(&self, index: i32, value: u32) -> zbus::Result<()>;
+
+    #[zbus(property)]
+    #[zbus(name = "MaxBrightness")]
+    fn max_brightness(&self) -> zbus::Result<i32>;
+}
+
+/// Fast session-bus path for dragging the brightness slider. Avoids spawning
+/// `busctl` for every input event.
+pub async fn set_brightness_live(percent: u32) -> Result<(), AppError> {
+    let connection = Connection::session().await?;
+    let root = ScreenBrightnessProxy::new(&connection).await?;
+    let names = root.displays_dbus_names().await.unwrap_or_default();
+    let name = names
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "display0".to_string());
+    let path = format!("/org/kde/ScreenBrightness/{name}");
+
+    let display = BrightnessDisplayProxy::builder(&connection)
+        .path(path)
+        .map_err(|error| AppError::new(error.to_string()))?
+        .build()
+        .await?;
+
+    let max = display.max_brightness().await.unwrap_or(10000).max(1) as u32;
+    let value = (u64::from(percent.min(100)) * u64::from(max) / 100) as u32;
+    display.set_brightness(0, value).await?;
+    Ok(())
+}
 
 #[derive(Debug, Deserialize)]
 struct KscreenRoot {

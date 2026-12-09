@@ -8,6 +8,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
             commands::set_aura,
+            commands::set_aura_live,
+            commands::set_brightness_live,
+            commands::set_night_light_live,
             commands::set_wallpaper,
             commands::pick_wallpaper,
             commands::set_lock_wallpaper,
