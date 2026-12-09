@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Snapshot {
@@ -71,6 +71,16 @@ pub struct AuraState {
 pub struct AuraMode {
     pub id: u32,
     pub label: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct AuraRequest {
+    pub mode: u32,
+    pub colour1: [u8; 3],
+    pub colour2: [u8; 3],
+    pub speed: String,
+    pub direction: String,
+    pub brightness: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]

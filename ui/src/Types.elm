@@ -57,6 +57,15 @@ type alias AuraMode =
     , label : String
     }
 
+type alias AuraRequest =
+    { mode : Int
+    , colour1 : List Int
+    , colour2 : List Int
+    , speed : String
+    , direction : String
+    , brightness : Int
+    }
+
 type alias ArmouryAttr =
     { name : String
     , current : Int

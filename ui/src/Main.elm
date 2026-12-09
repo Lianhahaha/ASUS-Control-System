@@ -4,14 +4,17 @@ import Api
 import Browser
 import Decode
 import Html exposing (..)
-import Html.Attributes exposing (class, style)
-import Html.Events exposing (onClick)
+import Html.Attributes exposing (class, style, type_, value)
+import Html.Events exposing (on, onClick)
 import Json.Decode as Json
 import Types exposing (..)
 
 
 type alias Model =
-    { state : LoadState }
+    { state : LoadState
+    , busy : Bool
+    , error : Maybe String
+    }
 
 
 type LoadState
@@ -23,11 +26,12 @@ type LoadState
 type Msg
     = GotMessage Json.Value
     | Reload
+    | SetAura AuraRequest
 
 
 init : () -> ( Model, Cmd Msg )
 init _ =
-    ( { state = Loading }, Api.requestSnapshot )
+    ( { state = Loading, busy = True, error = Nothing }, Api.requestSnapshot )
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -38,7 +42,13 @@ update msg model =
                 Ok "snapshot" ->
                     case Json.decodeValue (Json.field "data" Decode.snapshot) value of
                         Ok snapshot ->
-                            ( { model | state = Ready snapshot }, Cmd.none )
+                            ( { model
+                                | state = Ready snapshot
+                                , busy = False
+                                , error = Nothing
+                              }
+                            , Cmd.none
+                            )
 
                         Err error ->
                             ( { model
@@ -47,6 +57,7 @@ update msg model =
                                         ("Could not read the system snapshot: "
                                             ++ Json.errorToString error
                                         )
+                                , busy = False
                               }
                             , Cmd.none
                             )
@@ -54,18 +65,37 @@ update msg model =
                 Ok "error" ->
                     case Json.decodeValue (Json.field "message" Json.string) value of
                         Ok message ->
-                            ( { model | state = Failed message }, Cmd.none )
+                            let
+                                nextState =
+                                    case model.state of
+                                        Ready _ ->
+                                            model.state
+
+                                        _ ->
+                                            Failed message
+                            in
+                            ( { model | state = nextState, busy = False, error = Just message }
+                            , Cmd.none
+                            )
 
                         Err error ->
-                            ( { model | state = Failed (Json.errorToString error) }, Cmd.none )
+                            ( { model | state = Failed (Json.errorToString error), busy = False }
+                            , Cmd.none
+                            )
 
                 _ ->
-                    ( { model | state = Failed "Unknown message from the Tauri bridge" }
+                    ( { model
+                        | state = Failed "Unknown message from the Tauri bridge"
+                        , busy = False
+                      }
                     , Cmd.none
                     )
 
         Reload ->
-            ( { model | state = Loading }, Api.requestSnapshot )
+            ( { model | state = Loading, busy = True, error = Nothing }, Api.requestSnapshot )
+
+        SetAura request ->
+            ( { model | busy = True, error = Nothing }, Api.setAura request )
 
 
 subscriptions : Model -> Sub Msg
@@ -86,7 +116,7 @@ main =
 view : Model -> Html Msg
 view model =
     div [ class "app" ]
-        [ viewHeader
+        [ viewHeader model.busy
         , case model.state of
             Loading ->
                 viewLoading
@@ -95,19 +125,29 @@ view model =
                 viewError message
 
             Ready snapshot ->
-                viewDashboard snapshot
+                div []
+                    [ viewErrorBanner model.error
+                    , viewDashboard snapshot
+                    ]
         ]
 
 
-viewHeader : Html Msg
-viewHeader =
+viewHeader : Bool -> Html Msg
+viewHeader busy =
     header [ class "top" ]
         [ div []
             [ h1 [] [ text "ASUS Control System" ]
             , p [ class "subtitle" ]
                 [ text "A centralized control center for ASUS laptops on Arch Linux" ]
             ]
-        , button [ class "button", onClick Reload ] [ text "Refresh" ]
+        , div [ class "actions" ]
+            [ if busy then
+                span [ class "busy" ] [ text "Applying…" ]
+
+              else
+                text ""
+            , button [ class "button", onClick Reload ] [ text "Refresh" ]
+            ]
         ]
 
 
@@ -127,6 +167,19 @@ viewError message =
         , p [] [ text message ]
         , button [ class "button", onClick Reload ] [ text "Try again" ]
         ]
+
+
+viewErrorBanner : Maybe String -> Html Msg
+viewErrorBanner maybeError =
+    case maybeError of
+        Nothing ->
+            text ""
+
+        Just message ->
+            div [ class "card error" ]
+                [ h2 [] [ text "Last action failed" ]
+                , p [] [ text message ]
+                ]
 
 
 viewDashboard : Snapshot -> Html Msg
@@ -175,13 +228,29 @@ keyboardCard maybeAsus =
                 [ muted "Aura is not available" ]
 
             Just aura ->
+                let
+                    base =
+                        auraRequest aura
+                in
                 [ div [ class "big" ] [ text aura.modeLabel ]
                 , div [ class "row" ]
                     [ colourSwatch aura.colour1
                     , text ("  " ++ aura.speed ++ " · " ++ aura.direction)
                     ]
-                , row ("Brightness: " ++ String.fromInt aura.brightness ++ " / 3")
-                , chips (List.map (.label >> chip) aura.modes)
+                , div [ class "row label" ] [ text "Effect" ]
+                , chips (List.map (auraModeButton base aura.mode) aura.modes)
+                , div [ class "row label" ] [ text "Speed" ]
+                , chips (List.map (speedButton base aura.speed) [ "Low", "Med", "High" ])
+                , div [ class "row label" ] [ text "Direction" ]
+                , chips (List.map (directionButton base aura.direction) [ "Left", "Right" ])
+                , div [ class "row label" ] [ text "Colours" ]
+                , div [ class "row" ]
+                    [ colorInput (hexOf aura.colour1) (\hex -> { base | colour1 = hexToRgb hex })
+                    , colorInput (hexOf aura.colour2) (\hex -> { base | colour2 = hexToRgb hex })
+                    , text " primary / secondary"
+                    ]
+                , div [ class "row label" ] [ text "Brightness" ]
+                , chips (List.map (brightnessButton base aura.brightness) (List.range 0 3))
                 ]
         )
 
@@ -267,7 +336,7 @@ chargeCard maybeAsus =
                 , row
                     ("Kernel threshold: "
                         ++ Maybe.withDefault "unknown"
-                            (Maybe.map (\value -> String.fromInt value ++ "%") asus.chargeThreshold)
+                            (Maybe.map (\val -> String.fromInt val ++ "%") asus.chargeThreshold)
                     )
                 , div [ class "muted small" ]
                     [ text "These are separate controls; the effective limit is verified in M3." ]
@@ -354,22 +423,214 @@ availabilityClass available =
 
 colourSwatch : List Int -> Html msg
 colourSwatch rgb =
-    let
-        channel index =
-            Maybe.withDefault 0 (List.head (List.drop index rgb))
+    span [ class "swatch", style "background-color" (rgbString rgb) ] []
 
-        colour =
-            "rgb("
-                ++ String.fromInt (channel 0)
-                ++ ", "
-                ++ String.fromInt (channel 1)
-                ++ ", "
-                ++ String.fromInt (channel 2)
-                ++ ")"
-    in
-    span [ class "swatch", style "background-color" colour ] []
+
+rgbString : List Int -> String
+rgbString rgb =
+    "rgb("
+        ++ String.fromInt (channel 0 rgb)
+        ++ ", "
+        ++ String.fromInt (channel 1 rgb)
+        ++ ", "
+        ++ String.fromInt (channel 2 rgb)
+        ++ ")"
+
+
+channel : Int -> List Int -> Int
+channel index rgb =
+    Maybe.withDefault 0 (List.head (List.drop index rgb))
 
 
 formatPercent : Float -> String
 formatPercent value =
     String.fromInt (round value) ++ "%"
+
+
+auraRequest : AuraState -> AuraRequest
+auraRequest aura =
+    { mode = aura.mode
+    , colour1 = aura.colour1
+    , colour2 = aura.colour2
+    , speed = aura.speed
+    , direction = aura.direction
+    , brightness = aura.brightness
+    }
+
+
+auraModeButton : AuraRequest -> Int -> AuraMode -> Html Msg
+auraModeButton base current mode =
+    button
+        [ class ("chip action" ++ activeClass (mode.id == current))
+        , onClick (SetAura { base | mode = mode.id })
+        ]
+        [ text mode.label ]
+
+
+speedButton : AuraRequest -> String -> String -> Html Msg
+speedButton base current speed =
+    button
+        [ class ("chip action" ++ activeClass (speed == current))
+        , onClick (SetAura { base | speed = speed })
+        ]
+        [ text speed ]
+
+
+directionButton : AuraRequest -> String -> String -> Html Msg
+directionButton base current direction =
+    button
+        [ class ("chip action" ++ activeClass (direction == current))
+        , onClick (SetAura { base | direction = direction })
+        ]
+        [ text direction ]
+
+
+brightnessButton : AuraRequest -> Int -> Int -> Html Msg
+brightnessButton base current level =
+    button
+        [ class ("chip action" ++ activeClass (level == current))
+        , onClick (SetAura { base | brightness = level })
+        ]
+        [ text (brightnessLabel level) ]
+
+
+brightnessLabel : Int -> String
+brightnessLabel level =
+    case level of
+        0 ->
+            "Off"
+
+        1 ->
+            "Low"
+
+        2 ->
+            "Med"
+
+        3 ->
+            "High"
+
+        _ ->
+            String.fromInt level
+
+
+activeClass : Bool -> String
+activeClass active =
+    if active then
+        " active"
+
+    else
+        ""
+
+
+colorInput : String -> (String -> AuraRequest) -> Html Msg
+colorInput current makeRequest =
+    input
+        [ type_ "color"
+        , value current
+        , class "color-input"
+        , on "change" (Json.map (SetAura << makeRequest) Json.string)
+        ]
+        []
+
+
+hexOf : List Int -> String
+hexOf rgb =
+    "#" ++ String.concat (List.map hexByte (List.take 3 rgb))
+
+
+hexByte : Int -> String
+hexByte value =
+    let
+        clamped =
+            clamp 0 255 value
+    in
+    String.fromList
+        [ hexDigit (clamped // 16)
+        , hexDigit (modBy 16 clamped)
+        ]
+
+
+hexDigit : Int -> Char
+hexDigit value =
+    if value < 10 then
+        Char.fromCode (48 + value)
+
+    else
+        Char.fromCode (87 + value)
+
+
+hexToRgb : String -> List Int
+hexToRgb hex =
+    let
+        cleaned =
+            String.dropLeft 1 hex
+
+        byte index =
+            hexPair (String.slice (index * 2) (index * 2 + 2) cleaned)
+    in
+    [ byte 0, byte 1, byte 2 ]
+
+
+hexPair : String -> Int
+hexPair value =
+    case String.toList value of
+        [ high, low ] ->
+            hexValue high * 16 + hexValue low
+
+        _ ->
+            0
+
+
+hexValue : Char -> Int
+hexValue char =
+    case Char.toLower char of
+        '0' ->
+            0
+
+        '1' ->
+            1
+
+        '2' ->
+            2
+
+        '3' ->
+            3
+
+        '4' ->
+            4
+
+        '5' ->
+            5
+
+        '6' ->
+            6
+
+        '7' ->
+            7
+
+        '8' ->
+            8
+
+        '9' ->
+            9
+
+        'a' ->
+            10
+
+        'b' ->
+            11
+
+        'c' ->
+            12
+
+        'd' ->
+            13
+
+        'e' ->
+            14
+
+        'f' ->
+            15
+
+        _ ->
+            0

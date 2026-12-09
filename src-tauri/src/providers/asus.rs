@@ -4,7 +4,8 @@ use zbus::Connection;
 
 use crate::error::AppError;
 use crate::model::{
-    ArmouryAttr, ArmouryOption, AsusState, AuraMode, AuraState, ProfileChoice, ProfileState,
+    ArmouryAttr, ArmouryOption, AsusState, AuraMode, AuraRequest, AuraState, ProfileChoice,
+    ProfileState,
 };
 
 pub type LedModeData = (u32, u32, (u8, u8, u8), (u8, u8, u8), String, String);
@@ -51,12 +52,24 @@ trait Aura {
     fn led_mode(&self) -> zbus::Result<u32>;
 
     #[zbus(property)]
+    #[zbus(name = "LedMode")]
+    fn set_led_mode(&self, value: u32) -> zbus::Result<()>;
+
+    #[zbus(property)]
     #[zbus(name = "LedModeData")]
     fn led_mode_data(&self) -> zbus::Result<LedModeData>;
 
     #[zbus(property)]
+    #[zbus(name = "LedModeData")]
+    fn set_led_mode_data(&self, value: LedModeData) -> zbus::Result<()>;
+
+    #[zbus(property)]
     #[zbus(name = "Brightness")]
     fn brightness(&self) -> zbus::Result<u32>;
+
+    #[zbus(property)]
+    #[zbus(name = "Brightness")]
+    fn set_brightness(&self, value: u32) -> zbus::Result<()>;
 
     #[zbus(property)]
     #[zbus(name = "SupportedBasicModes")]
@@ -133,6 +146,28 @@ pub async fn read() -> Result<AsusState, AppError> {
         charge_threshold,
         dgpu,
     })
+}
+
+pub async fn set_aura(request: AuraRequest) -> Result<(), AppError> {
+    let connection = Connection::system().await?;
+    let aura = AuraProxy::new(&connection).await?;
+
+    let data = (
+        0u32,
+        request.mode,
+        (request.colour1[0], request.colour1[1], request.colour1[2]),
+        (request.colour2[0], request.colour2[1], request.colour2[2]),
+        request.speed,
+        request.direction,
+    );
+
+    // The mode data carries the effect and colours; the mode property is the
+    // authoritative selector, so write data first and then select the mode.
+    aura.set_led_mode_data(data).await?;
+    aura.set_led_mode(request.mode).await?;
+    aura.set_brightness(request.brightness).await?;
+
+    Ok(())
 }
 
 async fn read_aura(connection: &Connection) -> Result<AuraState, AppError> {

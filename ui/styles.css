@@ -210,6 +210,64 @@ h1 {
   box-shadow: 0 0 12px rgba(255, 255, 255, 0.08);
 }
 
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+
+.busy {
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+}
+
+.label {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.chip.action {
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.chip.action:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.chip.action.active {
+  background: rgba(85, 194, 255, 0.14);
+  border-color: rgba(85, 194, 255, 0.55);
+  color: var(--accent);
+}
+
+.color-input {
+  width: 40px;
+  height: 27px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel-2);
+  cursor: pointer;
+}
+
+.color-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-input::-webkit-color-swatch {
+  border: none;
+  border-radius: 4px;
+}
+
 .output {
   padding: 12px 0;
   border-top: 1px solid var(--border);

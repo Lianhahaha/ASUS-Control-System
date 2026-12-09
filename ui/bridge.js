@@ -21,6 +21,11 @@
       if (message && message.kind === "getSnapshot") {
         const data = await tauri.core.invoke("get_snapshot");
         send("snapshot", { data: data });
+      } else if (message && message.kind === "setAura") {
+        const data = await tauri.core.invoke("set_aura", {
+          request: message.data
+        });
+        send("snapshot", { data: data });
       }
     } catch (error) {
       send("error", { message: String(error) });
