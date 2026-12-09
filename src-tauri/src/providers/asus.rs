@@ -25,6 +25,10 @@ trait Platform {
     fn platform_profile(&self) -> zbus::Result<u32>;
 
     #[zbus(property)]
+    #[zbus(name = "PlatformProfile")]
+    fn set_platform_profile(&self, value: u32) -> zbus::Result<()>;
+
+    #[zbus(property)]
     #[zbus(name = "PlatformProfileChoices")]
     fn platform_profile_choices(&self) -> zbus::Result<Vec<u32>>;
 
@@ -39,6 +43,10 @@ trait Platform {
     #[zbus(property)]
     #[zbus(name = "ChargeControlEndThreshold")]
     fn charge_control_end_threshold(&self) -> zbus::Result<u8>;
+
+    #[zbus(property)]
+    #[zbus(name = "ChargeControlEndThreshold")]
+    fn set_charge_control_end_threshold(&self, value: u8) -> zbus::Result<()>;
 }
 
 #[zbus::proxy(
@@ -149,6 +157,28 @@ pub async fn read() -> Result<AsusState, AppError> {
         charge_threshold,
         dgpu,
     })
+}
+
+pub async fn set_profile(value: u32) -> Result<(), AppError> {
+    if value > 2 {
+        return Err(AppError::new("invalid ASUS platform profile"));
+    }
+    let connection = Connection::system().await?;
+    let platform = PlatformProxy::new(&connection).await?;
+    platform.set_platform_profile(value).await?;
+    Ok(())
+}
+
+pub async fn set_charge_limit(percent: u8) -> Result<(), AppError> {
+    if !(20..=100).contains(&percent) {
+        return Err(AppError::new(
+            "charge limit must be between 20 and 100 percent",
+        ));
+    }
+    let connection = Connection::system().await?;
+    let platform = PlatformProxy::new(&connection).await?;
+    platform.set_charge_control_end_threshold(percent).await?;
+    Ok(())
 }
 
 pub async fn set_aura(request: AuraRequest) -> Result<(), AppError> {

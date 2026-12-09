@@ -11,6 +11,8 @@ pub fn run() {
             commands::set_aura_live,
             commands::set_brightness_live,
             commands::set_night_light_live,
+            commands::set_profile,
+            commands::set_charge_limit,
             commands::set_wallpaper,
             commands::pick_wallpaper,
             commands::set_lock_wallpaper,

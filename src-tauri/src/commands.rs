@@ -82,6 +82,18 @@ pub async fn set_night_light_live(request: NightLightRequest) -> Result<(), AppE
 }
 
 #[tauri::command]
+pub async fn set_profile(profile: u32) -> Result<Snapshot, AppError> {
+    asus::set_profile(profile).await?;
+    get_snapshot().await
+}
+
+#[tauri::command]
+pub async fn set_charge_limit(percent: u8) -> Result<Snapshot, AppError> {
+    asus::set_charge_limit(percent).await?;
+    get_snapshot().await
+}
+
+#[tauri::command]
 pub async fn set_wallpaper(path: String) -> Result<Snapshot, AppError> {
     appearance::set_wallpaper(&path)?;
     get_snapshot().await
@@ -244,6 +256,61 @@ mod tests {
             tauri::async_runtime::block_on(super::set_brightness(brightness))
                 .expect("brightness no-op");
         }
+    }
+
+    #[test]
+    #[ignore = "changes the ASUS performance profile; run explicitly on the target machine"]
+    fn profile_round_trip() {
+        let before = tauri::async_runtime::block_on(super::get_snapshot())
+            .expect("snapshot")
+            .asus
+            .expect("asusd")
+            .profiles
+            .current;
+        let target = if before == 0 { 1 } else { 0 };
+
+        let result =
+            tauri::async_runtime::block_on(super::set_profile(target)).and_then(|snapshot| {
+                let after = snapshot.asus.expect("asusd").profiles.current;
+                if after == target {
+                    Ok(())
+                } else {
+                    Err(crate::error::AppError::new(format!(
+                        "expected profile {target}, got {after}"
+                    )))
+                }
+            });
+
+        tauri::async_runtime::block_on(super::set_profile(before)).expect("restore profile");
+        result.expect("profile round trip");
+    }
+
+    #[test]
+    #[ignore = "changes the kernel charge threshold; run explicitly on the target machine"]
+    fn charge_limit_round_trip() {
+        let before = tauri::async_runtime::block_on(super::get_snapshot())
+            .expect("snapshot")
+            .asus
+            .expect("asusd")
+            .charge_threshold
+            .unwrap_or(100);
+        let target = if before == 80 { 100 } else { 80 };
+
+        let result =
+            tauri::async_runtime::block_on(super::set_charge_limit(target)).and_then(|snapshot| {
+                let after = snapshot.asus.expect("asusd").charge_threshold.unwrap_or(0);
+                if after == target {
+                    Ok(())
+                } else {
+                    Err(crate::error::AppError::new(format!(
+                        "expected charge limit {target}, got {after}"
+                    )))
+                }
+            });
+
+        tauri::async_runtime::block_on(super::set_charge_limit(before))
+            .expect("restore charge limit");
+        result.expect("charge limit round trip");
     }
 
     #[test]
