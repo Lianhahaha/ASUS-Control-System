@@ -269,17 +269,21 @@ Tauri 2 shell
 ### Platform (profiles)
 
 - Object: `/xyz/ljones`, interface `xyz.ljones.Platform`
-- `PlatformProfile` u32, choices `[2, 0, 1]`; verified current = 1 =
-  **Performance**, battery = 2 = **Quiet**. Inferred mapping:
-  `0 Balanced · 1 Performance · 2 Quiet` (confirm with one toggle in M0).
+- `PlatformProfile` u32, choices `[2, 0, 1]`; **verified in M0**: current = 1 =
+  **Performance**, on AC = 1, on battery = 2 = **Quiet**. Mapping:
+  `0 Balanced · 1 Performance · 2 Quiet`.
 - Also: `PlatformProfileOnAc`, `PlatformProfileOnBattery`,
   `Profile*Epp`, `ChargeControlEndThreshold`, `DisableNvidiaPowerdOnBattery`.
 
 ### Armoury (battery + GPU)
 
-- `/xyz/ljones/asus_armoury/charge_mode` → `CurrentValue` 0/1/2,
-  `asusctl battery info` = 100% at 0 ⇒ likely `0 100% · 1 80% · 2 60%`
-  (verify in M3).
+- `/xyz/ljones/asus_armoury/charge_mode` → `CurrentValue` 0/1/2.
+  **Verified in M0:** current = 1 = **80%**; possible values map to
+  `0 100% · 1 80% · 2 60%`.
+- **Important:** the firmware charge mode and the kernel
+  `ChargeControlEndThreshold` are separate controls. On this machine the
+  firmware mode is 80% while the kernel threshold is 100%; M0 exposes both and
+  labels the ambiguity. M3 must determine which one actually governs charging.
 - `/xyz/ljones/asus_armoury/dgpu_disable` → `CurrentValue` 0/1,
   `QueuedGpuValue` + `ApplyQueuedGpuValue()`. Requires logout/reboot.
 
@@ -296,6 +300,8 @@ Tauri 2 shell
 ### System
 
 - Battery: `/sys/class/power_supply/BAT1/*` (capacity, status, health, cycles).
+  **Verified in M0:** this EC exposes `charge_full` / `charge_full_design`
+  instead of `energy_*`; health reads 100%.
 - Temps/fans: `hwmon` — `k10temp` (CPU), `amdgpu`, `nvme`, `asus` (fans),
   `BAT1`.
 
@@ -318,12 +324,15 @@ Tauri 2 shell
 
 ## 8. Milestones
 
-### M0 — Foundation & capability probe
-- Scaffold Tauri 2 + Elm app in this directory.
-- Implement `zbus` connection to `xyz.ljones.Asusd` and a startup probe.
-- Read-only Overview page with real values (profile, aura, charge, display,
+### M0 — Foundation & capability probe — **complete (2026-12-09)**
+- [x] Scaffold Tauri 2 + Elm app in this directory.
+- [x] Implement `zbus` connection to `xyz.ljones.Asusd` and a startup probe.
+- [x] Read-only Overview page with real values (profile, aura, charge, display,
   battery).
-- Confirm profile enum mapping, aura brightness, charge-mode semantics.
+- [x] Confirm profile enum mapping, aura modes, charge-mode semantics, battery
+  health source.
+- [x] Live probe test (`cargo test -- --ignored --nocapture`) and a visual
+  window check.
 - **Exit:** app launches, shows accurate live state, `cargo test` green.
 
 ### M1 — Display
@@ -383,7 +392,7 @@ Tauri 2 shell
 | `power-profiles-daemon` also writes `platform_profile` | High | Pick one owner (see decision D3) |
 | KDE-only display provider | Medium | Isolate behind `display` trait; add X11/wlroots later |
 | Display change black-screens or resets layout | Medium | Atomic kscreen call + revert timer + saved previous config |
-| Charge limit has two mechanisms (ChargeMode vs threshold) | Medium | Verify on hardware; expose only the path that persists correctly |
+| Charge limit has two mechanisms (ChargeMode vs kernel threshold) | Medium | Both verified present (80% vs 100%); M0 exposes both, M3 determines the effective path |
 | dGPU disable can break graphics until reboot | Medium | Confirmation, AC-only, clear instructions |
 | `asusctl leds get` disagrees with sysfs/D-Bus | Low | Trust D-Bus; verify in M0 |
 | Fan curves unsupported on FA506IC | Low | Show as unsupported; do not fake it |
