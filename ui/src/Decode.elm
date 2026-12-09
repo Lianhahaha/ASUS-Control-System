@@ -1,0 +1,139 @@
+module Decode exposing (snapshot)
+
+import Json.Decode as D exposing (Decoder)
+import Types exposing (..)
+
+
+snapshot : Decoder Snapshot
+snapshot =
+    D.map5 Snapshot
+        (D.field "system" systemInfo)
+        (D.field "asus" (D.nullable asusState))
+        (D.field "display" displayState)
+        (D.field "battery" (D.nullable batteryState))
+        (D.field "capabilities" capabilities)
+
+
+systemInfo : Decoder SystemInfo
+systemInfo =
+    D.map6 SystemInfo
+        (D.field "product" D.string)
+        (D.field "vendor" D.string)
+        (D.field "kernel" D.string)
+        (D.field "os" D.string)
+        (D.field "session_type" D.string)
+        (D.field "desktop" D.string)
+
+
+asusState : Decoder AsusState
+asusState =
+    D.map6 AsusState
+        (D.field "daemon_version" D.string)
+        (D.field "profiles" profileState)
+        (D.field "aura" (D.nullable auraState))
+        (D.field "charge" (D.nullable armouryAttr))
+        (D.field "charge_threshold" (D.nullable D.int))
+        (D.field "dgpu" (D.nullable armouryAttr))
+
+
+profileState : Decoder ProfileState
+profileState =
+    D.map7 ProfileState
+        (D.field "current" D.int)
+        (D.field "current_label" D.string)
+        (D.field "choices" (D.list profileChoice))
+        (D.field "on_ac" D.int)
+        (D.field "on_ac_label" D.string)
+        (D.field "on_battery" D.int)
+        (D.field "on_battery_label" D.string)
+
+
+profileChoice : Decoder ProfileChoice
+profileChoice =
+    D.map2 ProfileChoice
+        (D.field "value" D.int)
+        (D.field "label" D.string)
+
+
+auraState : Decoder AuraState
+auraState =
+    D.map8 AuraState
+        (D.field "mode" D.int)
+        (D.field "mode_label" D.string)
+        (D.field "colour1" (D.list D.int))
+        (D.field "colour2" (D.list D.int))
+        (D.field "speed" D.string)
+        (D.field "direction" D.string)
+        (D.field "brightness" D.int)
+        (D.field "modes" (D.list auraMode))
+
+
+auraMode : Decoder AuraMode
+auraMode =
+    D.map2 AuraMode
+        (D.field "id" D.int)
+        (D.field "label" D.string)
+
+
+armouryAttr : Decoder ArmouryAttr
+armouryAttr =
+    D.map4 ArmouryAttr
+        (D.field "name" D.string)
+        (D.field "current" D.int)
+        (D.field "current_label" D.string)
+        (D.field "possible" (D.list armouryOption))
+
+
+armouryOption : Decoder ArmouryOption
+armouryOption =
+    D.map2 ArmouryOption
+        (D.field "value" D.int)
+        (D.field "label" D.string)
+
+
+displayState : Decoder DisplayState
+displayState =
+    D.map2 DisplayState
+        (D.field "outputs" (D.list displayOutput))
+        (D.field "error" (D.nullable D.string))
+
+
+displayOutput : Decoder DisplayOutput
+displayOutput =
+    D.map7 DisplayOutput
+        (D.field "name" D.string)
+        (D.field "enabled" D.bool)
+        (D.field "connected" D.bool)
+        (D.field "current_mode" D.string)
+        (D.field "scale" D.float)
+        (D.field "rotation" D.int)
+        (D.field "modes" (D.list displayMode))
+
+
+displayMode : Decoder DisplayMode
+displayMode =
+    D.map5 DisplayMode
+        (D.field "id" D.string)
+        (D.field "name" D.string)
+        (D.field "width" D.int)
+        (D.field "height" D.int)
+        (D.field "refresh" D.float)
+
+
+batteryState : Decoder BatteryState
+batteryState =
+    D.map4 BatteryState
+        (D.field "capacity" D.int)
+        (D.field "status" D.string)
+        (D.field "cycles" (D.nullable D.int))
+        (D.field "health" (D.nullable D.float))
+
+
+capabilities : Decoder Capabilities
+capabilities =
+    D.map5 Capabilities
+        (D.field "asusd" D.bool)
+        (D.field "aura" D.bool)
+        (D.field "kscreen" D.bool)
+        (D.field "power_profiles_daemon" D.bool)
+        (D.field "warnings" (D.list D.string))

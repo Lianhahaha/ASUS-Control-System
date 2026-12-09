@@ -1,0 +1,122 @@
+use serde::Serialize;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Snapshot {
+    pub system: SystemInfo,
+    pub asus: Option<AsusState>,
+    pub display: DisplayState,
+    pub battery: Option<BatteryState>,
+    pub capabilities: Capabilities,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SystemInfo {
+    pub product: String,
+    pub vendor: String,
+    pub kernel: String,
+    pub os: String,
+    pub session_type: String,
+    pub desktop: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Capabilities {
+    pub asusd: bool,
+    pub aura: bool,
+    pub kscreen: bool,
+    pub power_profiles_daemon: bool,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AsusState {
+    pub daemon_version: String,
+    pub profiles: ProfileState,
+    pub aura: Option<AuraState>,
+    pub charge: Option<ArmouryAttr>,
+    pub charge_threshold: Option<u8>,
+    pub dgpu: Option<ArmouryAttr>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ProfileState {
+    pub current: u32,
+    pub current_label: String,
+    pub choices: Vec<ProfileChoice>,
+    pub on_ac: u32,
+    pub on_ac_label: String,
+    pub on_battery: u32,
+    pub on_battery_label: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ProfileChoice {
+    pub value: u32,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AuraState {
+    pub mode: u32,
+    pub mode_label: String,
+    pub colour1: [u8; 3],
+    pub colour2: [u8; 3],
+    pub speed: String,
+    pub direction: String,
+    pub brightness: u32,
+    pub modes: Vec<AuraMode>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AuraMode {
+    pub id: u32,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ArmouryAttr {
+    pub name: String,
+    pub current: i32,
+    pub current_label: String,
+    pub possible: Vec<ArmouryOption>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ArmouryOption {
+    pub value: i32,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DisplayState {
+    pub outputs: Vec<DisplayOutput>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DisplayOutput {
+    pub name: String,
+    pub enabled: bool,
+    pub connected: bool,
+    pub current_mode: String,
+    pub scale: f64,
+    pub rotation: i32,
+    pub modes: Vec<DisplayMode>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DisplayMode {
+    pub id: String,
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    pub refresh: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BatteryState {
+    pub capacity: u8,
+    pub status: String,
+    pub cycles: Option<u32>,
+    pub health: Option<f64>,
+}
