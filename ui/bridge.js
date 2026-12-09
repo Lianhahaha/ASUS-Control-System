@@ -16,16 +16,113 @@
     return;
   }
 
+  function assetUrl(path) {
+    if (!path) return null;
+    try {
+      return tauri.core.convertFileSrc(path);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function decorate(data) {
+    if (!data || !data.appearance) return data;
+    const appearance = data.appearance;
+    appearance.wallpapers = (appearance.wallpapers || []).map(function (wallpaper) {
+      return Object.assign({}, wallpaper, {
+        preview_url: assetUrl(wallpaper.preview_path || wallpaper.path)
+      });
+    });
+    appearance.current_wallpaper_url = assetUrl(appearance.current_wallpaper);
+    appearance.lock_wallpaper_url = assetUrl(appearance.lock_wallpaper);
+    return data;
+  }
+
+  async function snapshot(command, args) {
+    const data = await tauri.core.invoke(command, args);
+    send("snapshot", { data: decorate(data) });
+  }
+
   app.ports.fromElm.subscribe(async function (message) {
     try {
-      if (message && message.kind === "getSnapshot") {
-        const data = await tauri.core.invoke("get_snapshot");
-        send("snapshot", { data: data });
-      } else if (message && message.kind === "setAura") {
-        const data = await tauri.core.invoke("set_aura", {
-          request: message.data
-        });
-        send("snapshot", { data: data });
+      if (!message || !message.kind) return;
+
+      switch (message.kind) {
+        case "getSnapshot":
+          await snapshot("get_snapshot");
+          break;
+
+        case "setAura":
+          await snapshot("set_aura", { request: message.data });
+          break;
+
+        case "setWallpaper":
+          await snapshot("set_wallpaper", { path: message.path });
+          break;
+
+        case "setLockWallpaper":
+          await snapshot("set_lock_wallpaper", { path: message.path });
+          break;
+
+        case "pickWallpaper": {
+          const path = await tauri.core.invoke("pick_wallpaper");
+          if (path) {
+            const command =
+              message.target === "lock" ? "set_lock_wallpaper" : "set_wallpaper";
+            await snapshot(command, { path: path });
+          } else {
+            send("idle");
+          }
+          break;
+        }
+
+        case "setLookandfeel":
+          await snapshot("set_lookandfeel", { id: message.id });
+          break;
+
+        case "setColorScheme":
+          await snapshot("set_color_scheme", { name: message.name });
+          break;
+
+        case "setDesktopTheme":
+          await snapshot("set_desktop_theme", { name: message.name });
+          break;
+
+        case "setIconTheme":
+          await snapshot("set_icon_theme", { name: message.name });
+          break;
+
+        case "setCursorTheme":
+          await snapshot("set_cursor_theme", { name: message.name });
+          break;
+
+        case "setNightLight":
+          await snapshot("set_night_light", {
+            request: {
+              enabled: message.enabled,
+              temperature: message.temperature
+            }
+          });
+          break;
+
+        case "setDisplayMode":
+          await snapshot("set_display_mode", {
+            request: { output: message.output, mode_id: message.modeId }
+          });
+          break;
+
+        case "setDisplayScale":
+          await snapshot("set_display_scale", {
+            request: { output: message.output, scale: message.scale }
+          });
+          break;
+
+        case "setBrightness":
+          await snapshot("set_brightness", { percent: message.percent });
+          break;
+
+        default:
+          break;
       }
     } catch (error) {
       send("error", { message: String(error) });
@@ -34,7 +131,7 @@
 
   if (tauri.event && tauri.event.listen) {
     tauri.event.listen("state-changed", function (event) {
-      send("snapshot", { data: event.payload });
+      send("snapshot", { data: decorate(event.payload) });
     });
   }
 })();

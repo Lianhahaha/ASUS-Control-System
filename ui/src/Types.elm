@@ -4,6 +4,7 @@ type alias Snapshot =
     { system : SystemInfo
     , asus : Maybe AsusState
     , display : DisplayState
+    , appearance : AppearanceState
     , battery : Maybe BatteryState
     , capabilities : Capabilities
     }
@@ -80,6 +81,7 @@ type alias ArmouryOption =
 
 type alias DisplayState =
     { outputs : List DisplayOutput
+    , brightness : Maybe Int
     , error : Maybe String
     }
 
@@ -100,6 +102,46 @@ type alias DisplayMode =
     , height : Int
     , refresh : Float
     }
+
+type alias AppearanceState =
+    { wallpapers : List WallpaperItem
+    , currentWallpaper : Maybe String
+    , currentWallpaperUrl : Maybe String
+    , lockWallpaper : Maybe String
+    , lockWallpaperUrl : Maybe String
+    , lookandfeel : List NamedId
+    , currentLookandfeel : String
+    , colorSchemes : List String
+    , currentColorScheme : String
+    , desktopThemes : List String
+    , currentDesktopTheme : String
+    , iconThemes : List String
+    , currentIconTheme : String
+    , cursorThemes : List NamedId
+    , currentCursorTheme : String
+    , nightLight : NightLightState
+    , error : Maybe String
+    }
+
+type alias WallpaperItem =
+    { name : String
+    , path : String
+    , previewUrl : Maybe String
+    }
+
+type alias NamedId =
+    { id : String
+    , name : String
+    }
+
+type alias NightLightState =
+    { enabled : Bool
+    , temperature : Int
+    }
+
+type WallpaperTarget
+    = DesktopWallpaper
+    | LockWallpaper
 
 type alias BatteryState =
     { capacity : Int

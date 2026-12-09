@@ -1,15 +1,17 @@
 module Decode exposing (snapshot)
 
 import Json.Decode as D exposing (Decoder)
+import Json.Decode.Pipeline exposing (required)
 import Types exposing (..)
 
 
 snapshot : Decoder Snapshot
 snapshot =
-    D.map5 Snapshot
+    D.map6 Snapshot
         (D.field "system" systemInfo)
         (D.field "asus" (D.nullable asusState))
         (D.field "display" displayState)
+        (D.field "appearance" appearanceState)
         (D.field "battery" (D.nullable batteryState))
         (D.field "capabilities" capabilities)
 
@@ -93,8 +95,9 @@ armouryOption =
 
 displayState : Decoder DisplayState
 displayState =
-    D.map2 DisplayState
+    D.map3 DisplayState
         (D.field "outputs" (D.list displayOutput))
+        (D.field "brightness" (D.nullable D.int))
         (D.field "error" (D.nullable D.string))
 
 
@@ -118,6 +121,50 @@ displayMode =
         (D.field "width" D.int)
         (D.field "height" D.int)
         (D.field "refresh" D.float)
+
+
+appearanceState : Decoder AppearanceState
+appearanceState =
+    D.succeed AppearanceState
+        |> required "wallpapers" (D.list wallpaperItem)
+        |> required "current_wallpaper" (D.nullable D.string)
+        |> required "current_wallpaper_url" (D.nullable D.string)
+        |> required "lock_wallpaper" (D.nullable D.string)
+        |> required "lock_wallpaper_url" (D.nullable D.string)
+        |> required "lookandfeel" (D.list namedId)
+        |> required "current_lookandfeel" D.string
+        |> required "color_schemes" (D.list D.string)
+        |> required "current_color_scheme" D.string
+        |> required "desktop_themes" (D.list D.string)
+        |> required "current_desktop_theme" D.string
+        |> required "icon_themes" (D.list D.string)
+        |> required "current_icon_theme" D.string
+        |> required "cursor_themes" (D.list namedId)
+        |> required "current_cursor_theme" D.string
+        |> required "night_light" nightLightState
+        |> required "error" (D.nullable D.string)
+
+
+wallpaperItem : Decoder WallpaperItem
+wallpaperItem =
+    D.map3 WallpaperItem
+        (D.field "name" D.string)
+        (D.field "path" D.string)
+        (D.field "preview_url" (D.nullable D.string))
+
+
+namedId : Decoder NamedId
+namedId =
+    D.map2 NamedId
+        (D.field "id" D.string)
+        (D.field "name" D.string)
+
+
+nightLightState : Decoder NightLightState
+nightLightState =
+    D.map2 NightLightState
+        (D.field "enabled" D.bool)
+        (D.field "temperature" D.int)
 
 
 batteryState : Decoder BatteryState

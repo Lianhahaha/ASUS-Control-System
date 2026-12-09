@@ -2,9 +2,10 @@ module Main exposing (main)
 
 import Api
 import Browser
+import Browser.Events
 import Decode
 import Html exposing (..)
-import Html.Attributes exposing (class, style, type_, value)
+import Html.Attributes exposing (alt, class, selected, src, style, type_, value)
 import Html.Events exposing (on, onClick)
 import Json.Decode as Json
 import Types exposing (..)
@@ -15,12 +16,18 @@ type alias Model =
     , busy : Bool
     , error : Maybe String
     , colourTarget : ColourTarget
+    , page : Page
     }
 
 
 type ColourTarget
     = Primary
     | Secondary
+
+
+type Page
+    = Overview
+    | Appearance
 
 
 type LoadState
@@ -35,6 +42,20 @@ type Msg
     | SetAura AuraRequest
     | ChooseColourTarget ColourTarget
     | PresetColour ColourTarget ( Int, Int, Int )
+    | SetWallpaper String
+    | SetLockWallpaper String
+    | PickWallpaper WallpaperTarget
+    | SetLookandfeel String
+    | SetColorScheme String
+    | SetDesktopTheme String
+    | SetIconTheme String
+    | SetCursorTheme String
+    | SetNightLight Bool Int
+    | SetDisplayMode String String
+    | SetDisplayScale String Float
+    | SetBrightness Int
+    | GoToPage Page
+    | NoOp
 
 
 init : () -> ( Model, Cmd Msg )
@@ -43,6 +64,7 @@ init _ =
       , busy = True
       , error = Nothing
       , colourTarget = Primary
+      , page = Overview
       }
     , Api.requestSnapshot
     )
@@ -97,6 +119,9 @@ update msg model =
                             , Cmd.none
                             )
 
+                Ok "idle" ->
+                    ( { model | busy = False }, Cmd.none )
+
                 _ ->
                     ( { model
                         | state = Failed "Unknown message from the Tauri bridge"
@@ -107,6 +132,48 @@ update msg model =
 
         Reload ->
             ( { model | state = Loading, busy = True, error = Nothing }, Api.requestSnapshot )
+
+        SetWallpaper path ->
+            ( { model | busy = True, error = Nothing }, Api.setWallpaper path )
+
+        SetLockWallpaper path ->
+            ( { model | busy = True, error = Nothing }, Api.setLockWallpaper path )
+
+        PickWallpaper target ->
+            ( { model | busy = True, error = Nothing }, Api.pickWallpaper target )
+
+        SetLookandfeel id ->
+            ( { model | busy = True, error = Nothing }, Api.setLookandfeel id )
+
+        SetColorScheme name ->
+            ( { model | busy = True, error = Nothing }, Api.setColorScheme name )
+
+        SetDesktopTheme name ->
+            ( { model | busy = True, error = Nothing }, Api.setDesktopTheme name )
+
+        SetIconTheme name ->
+            ( { model | busy = True, error = Nothing }, Api.setIconTheme name )
+
+        SetCursorTheme name ->
+            ( { model | busy = True, error = Nothing }, Api.setCursorTheme name )
+
+        SetNightLight enabled temperature ->
+            ( { model | busy = True, error = Nothing }, Api.setNightLight enabled temperature )
+
+        SetDisplayMode output modeId ->
+            ( { model | busy = True, error = Nothing }, Api.setDisplayMode output modeId )
+
+        SetDisplayScale output scale ->
+            ( { model | busy = True, error = Nothing }, Api.setDisplayScale output scale )
+
+        SetBrightness percent ->
+            ( { model | busy = True, error = Nothing }, Api.setBrightness percent )
+
+        GoToPage page ->
+            ( { model | page = page }, Cmd.none )
+
+        NoOp ->
+            ( model, Cmd.none )
 
         SetAura request ->
             ( { model | busy = True, error = Nothing }, Api.setAura request )
@@ -125,7 +192,27 @@ update msg model =
 
 subscriptions : Model -> Sub Msg
 subscriptions _ =
-    Api.toElm GotMessage
+    Sub.batch
+        [ Api.toElm GotMessage
+        , Browser.Events.onKeyDown keyDecoder
+        ]
+
+
+keyDecoder : Json.Decoder Msg
+keyDecoder =
+    Json.field "key" Json.string
+        |> Json.map
+            (\key ->
+                case key of
+                    "d" ->
+                        GoToPage Appearance
+
+                    "o" ->
+                        GoToPage Overview
+
+                    _ ->
+                        NoOp
+            )
 
 
 main : Program () Model Msg
@@ -142,6 +229,7 @@ view : Model -> Html Msg
 view model =
     div [ class "app" ]
         [ viewHeader model.busy
+        , viewNav model.page
         , case model.state of
             Loading ->
                 viewLoading
@@ -174,6 +262,35 @@ viewHeader busy =
             , button [ class "button", onClick Reload ] [ text "Refresh" ]
             ]
         ]
+
+
+viewNav : Page -> Html Msg
+viewNav page =
+    nav [ class "nav" ]
+        [ button
+            [ class ("nav-tab" ++ activeClass (samePage page Overview))
+            , onClick (GoToPage Overview)
+            ]
+            [ text "Overview" ]
+        , button
+            [ class ("nav-tab" ++ activeClass (samePage page Appearance))
+            , onClick (GoToPage Appearance)
+            ]
+            [ text "Display & Appearance" ]
+        ]
+
+
+samePage : Page -> Page -> Bool
+samePage left right =
+    case ( left, right ) of
+        ( Overview, Overview ) ->
+            True
+
+        ( Appearance, Appearance ) ->
+            True
+
+        _ ->
+            False
 
 
 viewLoading : Html Msg
@@ -216,17 +333,407 @@ viewDashboard model snapshot =
             , text (" · " ++ snapshot.system.sessionType)
             , text (" · kernel " ++ snapshot.system.kernel)
             ]
-        , section [ class "grid" ]
+        , case model.page of
+            Overview ->
+                viewOverview model snapshot
+
+            Appearance ->
+                viewDisplaySection snapshot
+        ]
+
+
+viewOverview : Model -> Snapshot -> Html Msg
+viewOverview model snapshot =
+    div []
+        [ section [ class "grid" ]
             [ profileCard snapshot.asus
             , keyboardCard model snapshot.asus
-            , batteryCard snapshot.battery
-            , displayCard snapshot.display
+            ]
+        , section [ class "grid" ]
+            [ batteryCard snapshot.battery
             , chargeCard snapshot.asus
             , armouryCard "GPU mode" (Maybe.andThen .dgpu snapshot.asus)
             , capabilityCard snapshot.capabilities
             , warningsCard snapshot.capabilities.warnings
             ]
         ]
+
+
+viewDisplaySection : Snapshot -> Html Msg
+viewDisplaySection snapshot =
+    section [ class "appearance-section" ]
+        [ div [ class "section-head" ]
+            [ div []
+                [ h2 [] [ text "Display & Appearance" ]
+                , p [ class "section-subtitle" ]
+                    [ text "Screen, wallpaper, lock screen, and desktop theme." ]
+                ]
+            ]
+        , div [ class "appearance-grid" ]
+            [ monitorCard snapshot.display
+            , brightnessCard snapshot.display
+            , wallpaperCard snapshot.appearance
+            , lockWallpaperCard snapshot.appearance
+            , themeCard snapshot.appearance
+            , nightLightCard snapshot.appearance.nightLight
+            ]
+        , appearanceError snapshot.appearance.error
+        ]
+
+
+monitorCard : DisplayState -> Html Msg
+monitorCard state =
+    card "Monitor"
+        (case state.error of
+            Just error ->
+                [ muted error ]
+
+            Nothing ->
+                if List.isEmpty state.outputs then
+                    [ muted "No displays found" ]
+
+                else
+                    List.map monitorOutput state.outputs
+        )
+
+
+monitorOutput : DisplayOutput -> Html Msg
+monitorOutput output =
+    div [ class "monitor" ]
+        [ div [ class "row" ]
+            [ strong [] [ text output.name ]
+            , text ("  " ++ output.currentMode)
+            ]
+        , div [ class "row muted small" ]
+            [ text (String.fromInt (round (output.scale * 100)) ++ "% scale") ]
+        , div [ class "row label" ] [ text "Refresh" ]
+        , chips (List.map (refreshButton output) (refreshModes output))
+        , div [ class "row label" ] [ text "Resolution" ]
+        , select
+            [ class "select"
+            , on "change" (Json.map (SetDisplayMode output.name) Json.string)
+            ]
+            (List.map (resolutionOption output) (resolutionModes output))
+        , div [ class "row label" ] [ text "Scale" ]
+        , chips (List.map (scaleButton output) [ 0.75, 1.0, 1.05, 1.25, 1.5, 1.75, 2.0 ])
+        ]
+
+
+currentModeOf : DisplayOutput -> Maybe DisplayMode
+currentModeOf output =
+    output.modes
+        |> List.filter (\mode -> mode.name == output.currentMode)
+        |> List.head
+
+
+refreshModes : DisplayOutput -> List DisplayMode
+refreshModes output =
+    let
+        sameResolution mode =
+            case currentModeOf output of
+                Just current ->
+                    mode.width == current.width && mode.height == current.height
+
+                Nothing ->
+                    True
+    in
+    output.modes
+        |> List.filter sameResolution
+        |> List.sortWith (\left right -> compare right.refresh left.refresh)
+        |> uniqueBy (\mode -> round mode.refresh)
+
+
+resolutionModes : DisplayOutput -> List DisplayMode
+resolutionModes output =
+    output.modes
+        |> List.sortWith
+            (\left right ->
+                case compare (right.width * right.height) (left.width * left.height) of
+                    EQ ->
+                        compare right.refresh left.refresh
+
+                    other ->
+                        other
+            )
+        |> uniqueBy (\mode -> ( mode.width, mode.height ))
+
+
+uniqueBy : (a -> comparable) -> List a -> List a
+uniqueBy key items =
+    items
+        |> List.foldl
+            (\item (seen, result) ->
+                let
+                    value =
+                        key item
+                in
+                if List.member value seen then
+                    ( seen, result )
+
+                else
+                    ( value :: seen, item :: result )
+            )
+            ( [], [] )
+        |> Tuple.second
+        |> List.reverse
+
+
+refreshButton : DisplayOutput -> DisplayMode -> Html Msg
+refreshButton output mode =
+    button
+        [ class ("chip action" ++ activeClass (mode.name == output.currentMode))
+        , onClick (SetDisplayMode output.name mode.id)
+        ]
+        [ text (String.fromInt (round mode.refresh) ++ " Hz") ]
+
+
+resolutionOption : DisplayOutput -> DisplayMode -> Html Msg
+resolutionOption output mode =
+    let
+        isCurrent =
+            case currentModeOf output of
+                Just current ->
+                    current.width == mode.width && current.height == mode.height
+
+                Nothing ->
+                    False
+    in
+    option
+        [ value mode.id, selected isCurrent ]
+        [ text (String.fromInt mode.width ++ " × " ++ String.fromInt mode.height) ]
+
+
+scaleButton : DisplayOutput -> Float -> Html Msg
+scaleButton output scale =
+    button
+        [ class ("chip action" ++ activeClass (abs (output.scale - scale) < 0.001))
+        , onClick (SetDisplayScale output.name scale)
+        ]
+        [ text (String.fromInt (round (scale * 100)) ++ "%") ]
+
+
+brightnessCard : DisplayState -> Html Msg
+brightnessCard state =
+    card "Brightness"
+        [ div [ class "metric" ]
+            [ text (String.fromInt (Maybe.withDefault 50 state.brightness) ++ "%") ]
+        , input
+            [ type_ "range"
+            , Html.Attributes.min "1"
+            , Html.Attributes.max "100"
+            , value (String.fromInt (Maybe.withDefault 50 state.brightness))
+            , class "slider"
+            , on "change"
+                (Json.map
+                    (\raw -> SetBrightness (Maybe.withDefault 50 (String.toInt raw)))
+                    Json.string
+                )
+            ]
+            []
+        , div [ class "row muted small" ] [ text "Applied through KDE PowerDevil." ]
+        ]
+
+
+wallpaperCard : AppearanceState -> Html Msg
+wallpaperCard appearance =
+    card "Desktop wallpaper"
+        [ wallpaperPreview appearance.currentWallpaperUrl
+        , div [ class "row" ]
+            [ button
+                [ class "button small"
+                , onClick (PickWallpaper DesktopWallpaper)
+                ]
+                [ text "Choose image…" ]
+            ]
+        , div [ class "row label" ]
+            [ text ("Library · " ++ String.fromInt (List.length appearance.wallpapers)) ]
+        , div [ class "wallpaper-grid" ]
+            (List.map
+                (wallpaperTile DesktopWallpaper appearance.currentWallpaper)
+                (List.take 24 appearance.wallpapers)
+            )
+        , if List.length appearance.wallpapers > 24 then
+            div [ class "muted small" ]
+                [ text "Showing 24; use Choose image… for the rest." ]
+
+          else
+            text ""
+        ]
+
+
+lockWallpaperCard : AppearanceState -> Html Msg
+lockWallpaperCard appearance =
+    card "Lock screen"
+        [ wallpaperPreview appearance.lockWallpaperUrl
+        , div [ class "row" ]
+            [ button
+                [ class "button small"
+                , onClick (PickWallpaper LockWallpaper)
+                ]
+                [ text "Choose image…" ]
+            , case appearance.currentWallpaper of
+                Just path ->
+                    button
+                        [ class "button small ghost"
+                        , onClick (SetLockWallpaper path)
+                        ]
+                        [ text "Use desktop" ]
+
+                Nothing ->
+                    text ""
+            ]
+        , div [ class "row muted small" ] [ text "Applied the next time the screen locks." ]
+        , div [ class "wallpaper-grid compact" ]
+            (List.map
+                (wallpaperTile LockWallpaper appearance.lockWallpaper)
+                (List.take 9 appearance.wallpapers)
+            )
+        ]
+
+
+wallpaperPreview : Maybe String -> Html Msg
+wallpaperPreview maybeUrl =
+    case maybeUrl of
+        Just url ->
+            img [ src url, alt "Wallpaper preview", class "wallpaper-hero" ] []
+
+        Nothing ->
+            div [ class "wallpaper-hero placeholder" ] [ text "No wallpaper detected" ]
+
+
+wallpaperTile : WallpaperTarget -> Maybe String -> WallpaperItem -> Html Msg
+wallpaperTile target current item =
+    button
+        [ class ("wallpaper-tile" ++ activeClass (Just item.path == current))
+        , Html.Attributes.title item.name
+        , onClick
+            (case target of
+                DesktopWallpaper ->
+                    SetWallpaper item.path
+
+                LockWallpaper ->
+                    SetLockWallpaper item.path
+            )
+        ]
+        [ case item.previewUrl of
+            Just url ->
+                img
+                    [ src url
+                    , alt item.name
+                    , Html.Attributes.attribute "loading" "lazy"
+                    ]
+                    []
+
+            Nothing ->
+                div [ class "wallpaper-tile-empty" ] []
+        , span [ class "wallpaper-name" ] [ text item.name ]
+        ]
+
+
+themeCard : AppearanceState -> Html Msg
+themeCard appearance =
+    card "Themes"
+        [ themeRow "Global theme"
+            (namedSelect appearance.currentLookandfeel appearance.lookandfeel SetLookandfeel)
+        , themeRow "Colour scheme"
+            (stringSelect appearance.currentColorScheme appearance.colorSchemes SetColorScheme)
+        , themeRow "Plasma style"
+            (stringSelect appearance.currentDesktopTheme appearance.desktopThemes SetDesktopTheme)
+        , themeRow "Icons"
+            (stringSelect appearance.currentIconTheme appearance.iconThemes SetIconTheme)
+        , themeRow "Cursors"
+            (namedSelect appearance.currentCursorTheme appearance.cursorThemes SetCursorTheme)
+        ]
+
+
+themeRow : String -> Html Msg -> Html Msg
+themeRow label control =
+    div [ class "theme-row" ]
+        [ span [ class "theme-label" ] [ text label ]
+        , control
+        ]
+
+
+stringSelect : String -> List String -> (String -> Msg) -> Html Msg
+stringSelect current items toMsg =
+    select
+        [ class "select"
+        , value current
+        , on "change" (Json.map toMsg Json.string)
+        ]
+        (List.map
+            (\item ->
+                option [ value item, selected (item == current) ] [ text item ]
+            )
+            items
+        )
+
+
+namedSelect : String -> List NamedId -> (String -> Msg) -> Html Msg
+namedSelect current items toMsg =
+    select
+        [ class "select"
+        , value current
+        , on "change" (Json.map toMsg Json.string)
+        ]
+        (List.map
+            (\item ->
+                option [ value item.id, selected (item.id == current) ] [ text item.name ]
+            )
+            items
+        )
+
+
+nightLightCard : NightLightState -> Html Msg
+nightLightCard night =
+    card "Night light"
+        [ div [ class "row" ]
+            [ button
+                [ class ("chip action" ++ activeClass night.enabled)
+                , onClick (SetNightLight True night.temperature)
+                ]
+                [ text "On" ]
+            , button
+                [ class ("chip action" ++ activeClass (not night.enabled))
+                , onClick (SetNightLight False night.temperature)
+                ]
+                [ text "Off" ]
+            ]
+        , div [ class "row label" ] [ text "Temperature" ]
+        , div [ class "row" ]
+            [ span [ class "muted small" ] [ text "Warm" ]
+            , input
+                [ type_ "range"
+                , Html.Attributes.min "2500"
+                , Html.Attributes.max "6500"
+                , Html.Attributes.step "100"
+                , value (String.fromInt night.temperature)
+                , class "slider"
+                , on "change"
+                    (Json.map
+                        (\raw ->
+                            SetNightLight
+                                night.enabled
+                                (Maybe.withDefault night.temperature (String.toInt raw))
+                        )
+                        Json.string
+                    )
+                ]
+                []
+            , span [ class "muted small" ] [ text "Cool" ]
+            ]
+        , div [ class "row" ] [ text (String.fromInt night.temperature ++ " K") ]
+        ]
+
+
+appearanceError : Maybe String -> Html Msg
+appearanceError maybeError =
+    case maybeError of
+        Nothing ->
+            text ""
+
+        Just message ->
+            div [ class "notice warn" ] [ text message ]
 
 
 profileCard : Maybe AsusState -> Html Msg

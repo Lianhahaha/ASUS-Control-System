@@ -1,8 +1,24 @@
-port module Api exposing (requestSnapshot, setAura, toElm)
+port module Api exposing
+    ( pickWallpaper
+    , requestSnapshot
+    , setAura
+    , setBrightness
+    , setColorScheme
+    , setCursorTheme
+    , setDesktopTheme
+    , setDisplayMode
+    , setDisplayScale
+    , setIconTheme
+    , setLockWallpaper
+    , setLookandfeel
+    , setNightLight
+    , setWallpaper
+    , toElm
+    )
 
 import Json.Decode as Decode
 import Json.Encode as Encode
-import Types exposing (AuraRequest)
+import Types exposing (AuraRequest, WallpaperTarget(..))
 
 
 port fromElm : Encode.Value -> Cmd msg
@@ -31,5 +47,137 @@ setAura request =
                     , ( "brightness", Encode.int request.brightness )
                     ]
               )
+            ]
+        )
+
+
+setWallpaper : String -> Cmd msg
+setWallpaper path =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setWallpaper" )
+            , ( "path", Encode.string path )
+            ]
+        )
+
+
+setLockWallpaper : String -> Cmd msg
+setLockWallpaper path =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setLockWallpaper" )
+            , ( "path", Encode.string path )
+            ]
+        )
+
+
+pickWallpaper : WallpaperTarget -> Cmd msg
+pickWallpaper target =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "pickWallpaper" )
+            , ( "target"
+              , Encode.string
+                    (case target of
+                        DesktopWallpaper ->
+                            "desktop"
+
+                        LockWallpaper ->
+                            "lock"
+                    )
+              )
+            ]
+        )
+
+
+setLookandfeel : String -> Cmd msg
+setLookandfeel id =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setLookandfeel" )
+            , ( "id", Encode.string id )
+            ]
+        )
+
+
+setColorScheme : String -> Cmd msg
+setColorScheme name =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setColorScheme" )
+            , ( "name", Encode.string name )
+            ]
+        )
+
+
+setDesktopTheme : String -> Cmd msg
+setDesktopTheme name =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setDesktopTheme" )
+            , ( "name", Encode.string name )
+            ]
+        )
+
+
+setIconTheme : String -> Cmd msg
+setIconTheme name =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setIconTheme" )
+            , ( "name", Encode.string name )
+            ]
+        )
+
+
+setCursorTheme : String -> Cmd msg
+setCursorTheme name =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setCursorTheme" )
+            , ( "name", Encode.string name )
+            ]
+        )
+
+
+setNightLight : Bool -> Int -> Cmd msg
+setNightLight enabled temperature =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setNightLight" )
+            , ( "enabled", Encode.bool enabled )
+            , ( "temperature", Encode.int temperature )
+            ]
+        )
+
+
+setDisplayMode : String -> String -> Cmd msg
+setDisplayMode output modeId =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setDisplayMode" )
+            , ( "output", Encode.string output )
+            , ( "modeId", Encode.string modeId )
+            ]
+        )
+
+
+setDisplayScale : String -> Float -> Cmd msg
+setDisplayScale output scale =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setDisplayScale" )
+            , ( "output", Encode.string output )
+            , ( "scale", Encode.float scale )
+            ]
+        )
+
+
+setBrightness : Int -> Cmd msg
+setBrightness percent =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setBrightness" )
+            , ( "percent", Encode.int percent )
             ]
         )
