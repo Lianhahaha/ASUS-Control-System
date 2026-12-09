@@ -13,9 +13,9 @@ Hardware capabilities are detected at runtime, so controls that are not
 available on a particular model are hidden or disabled instead of failing at
 click time.
 
-> Status: early development. The live hardware probe and keyboard RGB controls
-> are implemented. Display, power/battery, and GPU controls are in progress.
-> See [`PLAN.md`](PLAN.md) for the architecture and roadmap.
+> Status: M0 (live probe), M1 (Display & Appearance), and M2 (keyboard RGB)
+> are implemented. Power/battery and GPU write controls are next. See
+> [`PLAN.md`](PLAN.md) for the architecture and roadmap.
 
 ![ASUS Control System](docs/screenshot.png)
 
@@ -37,15 +37,21 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
 
 ## Features
 
-- **Keyboard RGB** — effect, colours, speed, direction, and brightness.
-- **Display** — refresh rate, resolution, scale, screen brightness, and DPMS.
-- **Power & battery** — performance profiles, AC/battery preferences, charge
-  limits, and battery health.
-- **GPU** — internal/hybrid/dGPU mode where the firmware exposes it.
-- **Overview** — model, kernel, daemon version, temperatures, fans, battery,
-  current profile, and display state.
+- **Keyboard RGB** — effect, colours, speed, direction, and brightness, with
+  three horizontal R/G/B sliders and quick colour presets.
+- **Display & Appearance** — refresh rate, resolution, scale, screen
+  brightness, desktop wallpaper, lock-screen wallpaper, global theme, colour
+  scheme, Plasma style, icons, cursors, and night light.
+- **Power & battery** — live performance profile and battery health; profile
+  and charge-limit write controls land in M3.
+- **GPU** — current internal/hybrid/dGPU mode is reported; the toggle lands in
+  M3.
+- **Overview** — model, kernel, daemon version, battery, profile, and the
+  capability report.
 - **Capability-driven UI** — probe the machine at startup and render only what
   actually works.
+- **Quick tabs** — switch between **Overview** and **Display & Appearance**;
+  press `o` or `d` as a shortcut.
 
 Fan curves, per-key RGB, and similar model-specific features are shown only
 when the hardware and `asusd` expose them.
@@ -56,13 +62,15 @@ when the hardware and `asusd` expose them.
 - `asusctl` / `asusd` with the D-Bus service running (tested with 6.5+).
 - **KDE Plasma Wayland** for the display integration. Other sessions are
   detected and display controls are marked unavailable.
+- KDE Plasma 6 with `kscreen-doctor`, PowerDevil, and the
+  `plasma-apply-*` helpers (normally installed with Plasma).
 - Build dependencies:
   `rust`, `cargo`, `cargo-tauri`, `elm-compiler`, `webkit2gtk-4.1`, `gtk3`,
-  `libsoup3`, and `base-devel`.
+  `libsoup3`, `kdialog`, `qt6-tools`, and `base-devel`.
 
 ```bash
 sudo pacman -S rust cargo tauri-cli elm-compiler webkit2gtk-4.1 \
-  gtk3 libsoup3 base-devel
+  gtk3 libsoup3 kdialog qt6-tools base-devel
 ```
 
 ## Install locally
@@ -123,11 +131,12 @@ KDE Wayland-specific; the architecture leaves room for other sessions later.
 ## Roadmap
 
 - **M0** Foundation: Tauri + Elm shell, capability probe, read-only overview.
-- **M1** Display: refresh/resolution/scale/brightness + revert guard.
-- **M2** Keyboard RGB: effects, colours, brightness.
-- **M3** Power/battery/GPU: profiles, charge limit, dGPU toggle.
-- **M4** Polish: presets, tray, Arch packaging.
-- **M5** Extras: audio, network, night light, sensors.
+- **M1 — done.** Display & Appearance: refresh, resolution, scale, brightness,
+  wallpaper, lock screen, themes, and night light.
+- **M2 — done.** Keyboard RGB: effects, colours, brightness.
+- **M3** Power/battery/GPU: profile and charge-limit writes, dGPU toggle.
+- **M4** Polish: presets, tray, Arch packaging (local installer already ships).
+- **M5** Extras: audio, network, sensors.
 
 ## Contributing
 

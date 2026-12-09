@@ -292,10 +292,31 @@ Tauri 2 shell
 - Read: `kscreen-doctor -j` (stable JSON: outputs, modes with id/name/refresh/size).
 - Write: one atomic call, e.g.
   `kscreen-doctor output.<name>.mode.<id> output.<name>.scale.1 output.<name>.enable`.
-- Brightness: session bus `org.kde.ScreenBrightness`, object
-  `/org/kde/ScreenBrightness/display0`, method `SetBrightness(index: i32, value: u32)`
-  where value is 0–`MaxBrightness` (10000 here).
-- DPMS: `kscreen-doctor --dpms off|on`.
+- Brightness: session bus `org.kde.ScreenBrightness`; discover the display
+  object from `DisplaysDBusNames` (the path can be `display0`, `display1`, …),
+  then call `SetBrightness(index: i32, value: u32)` with a value scaled to
+  `MaxBrightness`.
+- DPMS: `kscreen-doctor --dpms off|on` (planned).
+
+### Appearance (KDE)
+
+- Wallpaper: `plasma-apply-wallpaperimage <path>`.
+- Lock screen: `kscreenlockerrc` →
+  `[Greeter] WallpaperPlugin=org.kde.image` and
+  `[Greeter][Wallpaper][org.kde.image][General] Image=<path>` via
+  `kwriteconfig6`.
+- Global theme: `plasma-apply-lookandfeel --list` / `--apply <id>`.
+- Colour schemes / Plasma style / cursors:
+  `plasma-apply-colorscheme`, `plasma-apply-desktoptheme`,
+  `plasma-apply-cursortheme` (each supports a list flag).
+- Icon theme: `kdeglobals [Icons] Theme=<name>` + `kbuildsycoca6` and a KWin
+  reconfigure.
+- Night light: `kwinrc [NightColor] Active` + `NightTemperature`, then
+  `qdbus6 org.kde.KWin /KWin reconfigure`.
+- Enumeration: CLI list flags for colour schemes, Plasma styles, and cursors;
+  icon themes from `/usr/share/icons/*/index.theme`.
+- Wallpaper thumbnails are served to the webview through Tauri's asset
+  protocol, scoped to the user's home and system wallpaper directories.
 
 ### System
 
@@ -335,13 +356,18 @@ Tauri 2 shell
   window check.
 - **Exit:** app launches, shows accurate live state, `cargo test` green.
 
-### M1 — Display
-- `kscreen-doctor -j` parser + typed output model (unit tested).
-- Refresh / resolution / scale controls with atomic apply.
-- PowerDevil brightness slider.
-- Revert-on-timeout safety flow.
-- **Exit:** switching 144↔60 Hz and brightness works from the app; external
-  monitor hotplug is reflected.
+### M1 — Display & Appearance — **implemented (2026-12-09)**
+- [x] `kscreen-doctor -j` parser + typed output model.
+- [x] Refresh / resolution / scale controls with atomic apply.
+- [x] PowerDevil brightness slider (dynamic display path discovery).
+- [x] Desktop wallpaper picker (library + file dialog).
+- [x] Lock-screen wallpaper picker (applies at next lock).
+- [x] Global theme, colour scheme, Plasma style, icon theme, cursor theme.
+- [x] Night light toggle + temperature.
+- [ ] Revert-on-timeout safety flow (deferred; applying the current mode is a
+  safe no-op and was round-trip tested).
+- **Exit:** display controls and appearance changes are wired and tested;
+  visual pass on the target machine is complete for the Overview layout.
 
 ### M2 — Keyboard RGB — **implemented (2026-12-09)**
 - [x] Effect chips, colour pickers, speed/direction, brightness.
@@ -360,9 +386,10 @@ Tauri 2 shell
 - **Exit:** all writes reflected by `asusctl`/sysfs and after reboot.
 
 ### M4 — Polish & package
-- Presets (Gaming / Battery / Silent), tray, single instance.
-- Error/empty/loading states, keyboard navigation, light/dark support.
-- Arch packaging: PKGBUILD, `.desktop`, icon.
+- [x] Local user installer: binary, icon set, `.desktop`, KDE cache refresh.
+- [ ] Presets (Gaming / Battery / Silent), tray, single instance.
+- [ ] Error/empty/loading states, light/dark support.
+- [ ] Arch packaging: PKGBUILD.
 - **Exit:** installable package launches from the app menu.
 
 ### M5 — Extras (optional)
@@ -377,6 +404,9 @@ Tauri 2 shell
 - **Elm:** decoder tests against Rust-produced snapshot fixtures, and
   `update()` tests for state transitions (loading → ready → error, optimistic
   change → reconciled event). Elm's exhaustiveness checks cover the rest.
+- **Appearance:** unit tests for colour-scheme/cursor list parsing and file
+  URL conversion; an ignored live round-trip re-applies the current themes,
+  swaps and restores wallpaper, and re-applies the current display mode/scale.
 - **Integration (ignored by default, run on target):** snapshot probe against
   asusd, one profile round-trip, one display round-trip.
 - **Manual QA matrix:** 144/60 Hz, scale change, brightness min/max, every RGB
@@ -400,6 +430,8 @@ Tauri 2 shell
 | `asusctl leds get` disagrees with sysfs/D-Bus | Low | Trust D-Bus; verify in M0 |
 | Fan curves may be absent on some models | Low | Detect the interface; show unsupported instead of faking it |
 | Packaging for other distros | Low | v1 targets Arch-based systems; portable build later |
+| Appearance provider is KDE-specific | Medium | Isolated in `providers/appearance.rs`; other desktop providers can be added later |
+| Asset protocol serves local images to the webview | Low | Scope limited to `$HOME`, system wallpapers, and backgrounds; no remote content |
 | Elm 0.19.1 is stable but slow-moving; ports add boilerplate | Medium | Keep the bridge ~40 lines; put all hardware logic/tests in Rust; pin the compiler; avoid exotic Elm packages |
 
 ### Decisions (locked 2026-12-09)
