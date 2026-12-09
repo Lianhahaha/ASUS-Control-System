@@ -5,6 +5,7 @@ pub struct Snapshot {
     pub system: SystemInfo,
     pub asus: Option<AsusState>,
     pub display: DisplayState,
+    pub appearance: AppearanceState,
     pub battery: Option<BatteryState>,
     pub capabilities: Capabilities,
 }
@@ -83,6 +84,24 @@ pub struct AuraRequest {
     pub brightness: u32,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+pub struct DisplayModeRequest {
+    pub output: String,
+    pub mode_id: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DisplayScaleRequest {
+    pub output: String,
+    pub scale: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct NightLightRequest {
+    pub enabled: bool,
+    pub temperature: u32,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct ArmouryAttr {
     pub name: String,
@@ -100,7 +119,46 @@ pub struct ArmouryOption {
 #[derive(Debug, Clone, Serialize)]
 pub struct DisplayState {
     pub outputs: Vec<DisplayOutput>,
+    pub brightness: Option<u32>,
     pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AppearanceState {
+    pub wallpapers: Vec<WallpaperItem>,
+    pub current_wallpaper: Option<String>,
+    pub lock_wallpaper: Option<String>,
+    pub lookandfeel: Vec<NamedId>,
+    pub current_lookandfeel: String,
+    pub color_schemes: Vec<String>,
+    pub current_color_scheme: String,
+    pub desktop_themes: Vec<String>,
+    pub current_desktop_theme: String,
+    pub icon_themes: Vec<String>,
+    pub current_icon_theme: String,
+    pub cursor_themes: Vec<NamedId>,
+    pub current_cursor_theme: String,
+    pub night_light: NightLightState,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct WallpaperItem {
+    pub name: String,
+    pub path: String,
+    pub preview_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct NamedId {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct NightLightState {
+    pub enabled: bool,
+    pub temperature: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]

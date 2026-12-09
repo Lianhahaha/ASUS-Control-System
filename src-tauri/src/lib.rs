@@ -7,7 +7,19 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
-            commands::set_aura
+            commands::set_aura,
+            commands::set_wallpaper,
+            commands::pick_wallpaper,
+            commands::set_lock_wallpaper,
+            commands::set_lookandfeel,
+            commands::set_color_scheme,
+            commands::set_desktop_theme,
+            commands::set_icon_theme,
+            commands::set_cursor_theme,
+            commands::set_night_light,
+            commands::set_display_mode,
+            commands::set_display_scale,
+            commands::set_brightness
         ])
         .run(tauri::generate_context!())
         .expect("error while running ASUS Control System");

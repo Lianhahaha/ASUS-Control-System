@@ -22,6 +22,17 @@
       }
     ],
     "security": {
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "requireLiteralLeadingDot": false,
+          "allow": [
+            "$HOME/**",
+            "/usr/share/wallpapers/**",
+            "/usr/share/backgrounds/**"
+          ]
+        }
+      },
       "csp": null
     }
   },

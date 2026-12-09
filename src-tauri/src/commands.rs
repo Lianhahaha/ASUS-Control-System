@@ -1,6 +1,9 @@
 use crate::error::AppError;
-use crate::model::{AuraRequest, Capabilities, DisplayState, Snapshot};
-use crate::providers::{asus, display, system};
+use crate::model::{
+    AuraRequest, Capabilities, DisplayModeRequest, DisplayScaleRequest, DisplayState,
+    NightLightRequest, Snapshot,
+};
+use crate::providers::{appearance, asus, display, system};
 
 #[tauri::command]
 pub async fn get_snapshot() -> Result<Snapshot, AppError> {
@@ -21,10 +24,16 @@ pub async fn get_snapshot() -> Result<Snapshot, AppError> {
             warnings.push(format!("display probe failed: {error}"));
             DisplayState {
                 outputs: Vec::new(),
+                brightness: None,
                 error: Some(error.to_string()),
             }
         }
     };
+
+    let appearance_state = appearance::read();
+    if let Some(error) = &appearance_state.error {
+        warnings.push(format!("appearance probe failed: {error}"));
+    }
 
     let battery = system::read_battery();
     let power_profiles_daemon = system::ppd_active();
@@ -51,9 +60,83 @@ pub async fn get_snapshot() -> Result<Snapshot, AppError> {
         system: system_info,
         asus: asus_state,
         display: display_state,
+        appearance: appearance_state,
         battery,
         capabilities,
     })
+}
+
+#[tauri::command]
+pub async fn set_wallpaper(path: String) -> Result<Snapshot, AppError> {
+    appearance::set_wallpaper(&path)?;
+    get_snapshot().await
+}
+
+#[tauri::command]
+pub async fn pick_wallpaper() -> Result<Option<String>, AppError> {
+    tauri::async_runtime::spawn_blocking(appearance::pick_wallpaper)
+        .await
+        .map_err(|error| AppError::new(error.to_string()))?
+}
+
+#[tauri::command]
+pub async fn set_lock_wallpaper(path: String) -> Result<Snapshot, AppError> {
+    appearance::set_lock_wallpaper(&path)?;
+    get_snapshot().await
+}
+
+#[tauri::command]
+pub async fn set_lookandfeel(id: String) -> Result<Snapshot, AppError> {
+    appearance::set_lookandfeel(&id)?;
+    get_snapshot().await
+}
+
+#[tauri::command]
+pub async fn set_color_scheme(name: String) -> Result<Snapshot, AppError> {
+    appearance::set_color_scheme(&name)?;
+    get_snapshot().await
+}
+
+#[tauri::command]
+pub async fn set_desktop_theme(name: String) -> Result<Snapshot, AppError> {
+    appearance::set_desktop_theme(&name)?;
+    get_snapshot().await
+}
+
+#[tauri::command]
+pub async fn set_icon_theme(name: String) -> Result<Snapshot, AppError> {
+    appearance::set_icon_theme(&name)?;
+    get_snapshot().await
+}
+
+#[tauri::command]
+pub async fn set_cursor_theme(name: String) -> Result<Snapshot, AppError> {
+    appearance::set_cursor_theme(&name)?;
+    get_snapshot().await
+}
+
+#[tauri::command]
+pub async fn set_night_light(request: NightLightRequest) -> Result<Snapshot, AppError> {
+    appearance::set_night_light(request.enabled, request.temperature)?;
+    get_snapshot().await
+}
+
+#[tauri::command]
+pub async fn set_display_mode(request: DisplayModeRequest) -> Result<Snapshot, AppError> {
+    display::set_mode(&request.output, &request.mode_id)?;
+    get_snapshot().await
+}
+
+#[tauri::command]
+pub async fn set_display_scale(request: DisplayScaleRequest) -> Result<Snapshot, AppError> {
+    display::set_scale(&request.output, request.scale)?;
+    get_snapshot().await
+}
+
+#[tauri::command]
+pub async fn set_brightness(percent: u32) -> Result<Snapshot, AppError> {
+    display::set_brightness(percent)?;
+    get_snapshot().await
 }
 
 #[tauri::command]
@@ -72,6 +155,80 @@ mod tests {
         let json = serde_json::to_string_pretty(&snapshot).expect("snapshot should serialize");
         println!("{json}");
         assert!(!snapshot.system.product.is_empty());
+    }
+
+    #[test]
+    #[ignore = "temporarily changes wallpaper and re-applies current themes; run explicitly"]
+    fn appearance_round_trip() {
+        let before = tauri::async_runtime::block_on(super::get_snapshot()).expect("snapshot");
+        let appearance = before.appearance.clone();
+
+        tauri::async_runtime::block_on(super::set_lookandfeel(
+            appearance.current_lookandfeel.clone(),
+        ))
+        .expect("look and feel");
+        tauri::async_runtime::block_on(super::set_color_scheme(
+            appearance.current_color_scheme.clone(),
+        ))
+        .expect("color scheme");
+        tauri::async_runtime::block_on(super::set_desktop_theme(
+            appearance.current_desktop_theme.clone(),
+        ))
+        .expect("desktop theme");
+        tauri::async_runtime::block_on(super::set_cursor_theme(
+            appearance.current_cursor_theme.clone(),
+        ))
+        .expect("cursor theme");
+        tauri::async_runtime::block_on(super::set_icon_theme(
+            appearance.current_icon_theme.clone(),
+        ))
+        .expect("icon theme");
+
+        if let Some(output) = before.display.outputs.first() {
+            if let Some(mode) = output
+                .modes
+                .iter()
+                .find(|mode| mode.name == output.current_mode)
+            {
+                tauri::async_runtime::block_on(super::set_display_mode(
+                    crate::model::DisplayModeRequest {
+                        output: output.name.clone(),
+                        mode_id: mode.id.clone(),
+                    },
+                ))
+                .expect("display mode no-op");
+            }
+
+            tauri::async_runtime::block_on(super::set_display_scale(
+                crate::model::DisplayScaleRequest {
+                    output: output.name.clone(),
+                    scale: output.scale,
+                },
+            ))
+            .expect("display scale no-op");
+        }
+
+        if let Some(original) = appearance.current_wallpaper.clone() {
+            if let Some(candidate) = appearance.wallpapers.iter().find(|wallpaper| {
+                wallpaper.path != original && wallpaper.path.starts_with("/usr/share/wallpapers")
+            }) {
+                tauri::async_runtime::block_on(super::set_wallpaper(candidate.path.clone()))
+                    .expect("set wallpaper");
+                let after =
+                    tauri::async_runtime::block_on(super::get_snapshot()).expect("snapshot after");
+                assert_eq!(
+                    after.appearance.current_wallpaper.as_deref(),
+                    Some(candidate.path.as_str())
+                );
+                tauri::async_runtime::block_on(super::set_wallpaper(original))
+                    .expect("restore wallpaper");
+            }
+        }
+
+        if let Some(brightness) = before.display.brightness {
+            tauri::async_runtime::block_on(super::set_brightness(brightness))
+                .expect("brightness no-op");
+        }
     }
 
     #[test]

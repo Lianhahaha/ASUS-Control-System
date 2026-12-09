@@ -101,13 +101,16 @@ pub async fn read() -> Result<AsusState, AppError> {
     let connection = Connection::system().await?;
     let platform = PlatformProxy::new(&connection).await?;
 
-    let version = platform.version().await.unwrap_or_else(|_| "unknown".to_string());
-    let current = platform.platform_profile().await.unwrap_or(0);
-    let choices = platform.platform_profile_choices().await.unwrap_or_default();
-    let on_ac = platform
-        .platform_profile_on_ac()
+    let version = platform
+        .version()
         .await
-        .unwrap_or(current);
+        .unwrap_or_else(|_| "unknown".to_string());
+    let current = platform.platform_profile().await.unwrap_or(0);
+    let choices = platform
+        .platform_profile_choices()
+        .await
+        .unwrap_or_default();
+    let on_ac = platform.platform_profile_on_ac().await.unwrap_or(current);
     let on_battery = platform
         .platform_profile_on_battery()
         .await
@@ -174,10 +177,14 @@ async fn read_aura(connection: &Connection) -> Result<AuraState, AppError> {
     let proxy = AuraProxy::new(connection).await?;
 
     let mode = proxy.led_mode().await.unwrap_or(0);
-    let data = proxy
-        .led_mode_data()
-        .await
-        .unwrap_or((0, mode, (0, 0, 0), (0, 0, 0), "Med".into(), "Right".into()));
+    let data = proxy.led_mode_data().await.unwrap_or((
+        0,
+        mode,
+        (0, 0, 0),
+        (0, 0, 0),
+        "Med".into(),
+        "Right".into(),
+    ));
     let (_, data_mode, colour1, colour2, speed, direction) = data;
     let mode = if mode == 0 && data_mode != 0 {
         data_mode

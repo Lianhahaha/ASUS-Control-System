@@ -88,6 +88,148 @@ pub fn read() -> Result<DisplayState, AppError> {
 
     Ok(DisplayState {
         outputs,
+        brightness: read_brightness_percent(),
         error: None,
     })
+}
+
+pub fn set_mode(output: &str, mode_id: &str) -> Result<(), AppError> {
+    validate_output(output)?;
+    validate_mode_id(mode_id)?;
+    run_kscreen(&format!("output.{output}.mode.{mode_id}"))
+}
+
+pub fn set_scale(output: &str, scale: f64) -> Result<(), AppError> {
+    validate_output(output)?;
+    if !(0.5..=4.0).contains(&scale) {
+        return Err(AppError::new("display scale must be between 0.5 and 4.0"));
+    }
+    run_kscreen(&format!("output.{output}.scale.{scale}"))
+}
+
+pub fn set_brightness(percent: u32) -> Result<(), AppError> {
+    let path = brightness_display_path()
+        .ok_or_else(|| AppError::new("PowerDevil brightness is unavailable"))?;
+    let max = busctl_get_at(&path, "MaxBrightness")
+        .ok_or_else(|| AppError::new("PowerDevil brightness is unavailable"))?;
+    if max == 0 {
+        return Err(AppError::new("PowerDevil reported a zero brightness range"));
+    }
+
+    let value = (u64::from(percent.min(100)) * u64::from(max) / 100) as u32;
+    let output = Command::new("busctl")
+        .args([
+            "--user",
+            "call",
+            "org.kde.ScreenBrightness",
+            &path,
+            "org.kde.ScreenBrightness.Display",
+            "SetBrightness",
+            "iu",
+            "0",
+            &value.to_string(),
+        ])
+        .output()?;
+
+    if !output.status.success() {
+        return Err(AppError::new(format!(
+            "setting brightness failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    Ok(())
+}
+
+fn read_brightness_percent() -> Option<u32> {
+    let path = brightness_display_path()?;
+    let current = busctl_get_at(&path, "Brightness")?;
+    let max = busctl_get_at(&path, "MaxBrightness")?;
+    if max == 0 {
+        None
+    } else {
+        Some((u64::from(current) * 100 / u64::from(max)) as u32)
+    }
+}
+
+fn brightness_display_path() -> Option<String> {
+    let output = Command::new("busctl")
+        .args([
+            "--user",
+            "get-property",
+            "org.kde.ScreenBrightness",
+            "/org/kde/ScreenBrightness",
+            "org.kde.ScreenBrightness",
+            "DisplaysDBusNames",
+        ])
+        .output()
+        .ok()?;
+
+    if output.status.success() {
+        let text = String::from_utf8_lossy(&output.stdout);
+        if let Some(name) = text.split('"').nth(1) {
+            if !name.is_empty() {
+                return Some(format!("/org/kde/ScreenBrightness/{name}"));
+            }
+        }
+    }
+
+    (0..4).find_map(|index| {
+        let path = format!("/org/kde/ScreenBrightness/display{index}");
+        busctl_get_at(&path, "Brightness").map(|_| path)
+    })
+}
+
+fn busctl_get_at(path: &str, property: &str) -> Option<u32> {
+    let output = Command::new("busctl")
+        .args([
+            "--user",
+            "get-property",
+            "org.kde.ScreenBrightness",
+            path,
+            "org.kde.ScreenBrightness.Display",
+            property,
+        ])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .split_whitespace()
+        .last()?
+        .parse()
+        .ok()
+}
+
+fn run_kscreen(argument: &str) -> Result<(), AppError> {
+    let output = Command::new("kscreen-doctor").arg(argument).output()?;
+    if !output.status.success() {
+        return Err(AppError::new(format!(
+            "kscreen-doctor failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    Ok(())
+}
+
+fn validate_output(output: &str) -> Result<(), AppError> {
+    if output.is_empty()
+        || !output
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+    {
+        return Err(AppError::new("invalid display output"));
+    }
+    Ok(())
+}
+
+fn validate_mode_id(mode_id: &str) -> Result<(), AppError> {
+    if mode_id.is_empty()
+        || !mode_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '@' | '-'))
+    {
+        return Err(AppError::new("invalid display mode"));
+    }
+    Ok(())
 }
