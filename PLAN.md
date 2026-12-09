@@ -366,8 +366,9 @@ Tauri 2 shell
 - [x] Night light toggle + temperature.
 - [ ] Revert-on-timeout safety flow (deferred; applying the current mode is a
   safe no-op and was round-trip tested).
-- **Exit:** display controls and appearance changes are wired and tested;
-  visual pass on the target machine is complete for the Overview layout.
+- **Exit:** display controls and appearance changes are wired and tested; the
+  Overview layout has had a visual pass, and the Display & Appearance page has
+  a compile/decode pass with a final visual pass still pending.
 
 ### M2 — Keyboard RGB — **implemented (2026-12-09)**
 - [x] Effect chips, colour pickers, speed/direction, brightness.
