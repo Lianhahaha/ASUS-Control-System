@@ -1,41 +1,38 @@
 #!/usr/bin/env python3
-"""Generate the ASUS Control System icon set without external assets."""
+"""Generate the app icon set from the TUF badge asset."""
 
+import subprocess
+import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src-tauri" / "icons"
+BADGE = ROOT / "ui" / "assets" / "tuf-badge.svg"
 OUT.mkdir(parents=True, exist_ok=True)
 
 SIZE = 1024
-BG = (14, 16, 20, 255)
-PANEL = (22, 26, 33, 255)
-BORDER = (41, 48, 60, 255)
-CYAN = (85, 194, 255, 255)
+BG = (12, 15, 20, 255)
+BORDER = (230, 167, 74, 90)
 
 image = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
 draw = ImageDraw.Draw(image)
-
 draw.rounded_rectangle([0, 0, SIZE - 1, SIZE - 1], radius=220, fill=BG)
-draw.rounded_rectangle([26, 26, SIZE - 27, SIZE - 27], radius=196, outline=BORDER, width=6)
-draw.rounded_rectangle([48, 48, SIZE - 49, SIZE - 49], radius=176, fill=PANEL)
+draw.rounded_rectangle([28, 28, SIZE - 29, SIZE - 29], radius=196, outline=BORDER, width=4)
 
-# Two subtle diagonal accents.
-draw.polygon([(700, 150), (860, 150), (360, 874), (200, 874)], fill=(30, 52, 70, 190))
-draw.polygon([(820, 150), (900, 150), (400, 874), (320, 874)], fill=(24, 38, 52, 160))
-
-font_path = "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"
-font = ImageFont.truetype(font_path, 610)
-text = "A"
-bbox = draw.textbbox((0, 0), text, font=font)
-x = (SIZE - (bbox[2] - bbox[0])) / 2 - bbox[0]
-y = (SIZE - (bbox[3] - bbox[1])) / 2 - bbox[1] - 24
-draw.text((x, y), text, font=font, fill=CYAN)
-
-# Baseline rule.
-draw.rounded_rectangle([350, 790, 674, 812], radius=11, fill=CYAN)
+rendered = Path(tempfile.gettempdir()) / "tuf-badge-icon.png"
+try:
+    subprocess.run(
+        ["rsvg-convert", "-w", "760", "-h", "760", str(BADGE), "-o", str(rendered)],
+        check=True,
+        capture_output=True,
+    )
+    badge = Image.open(rendered).convert("RGBA")
+    image.alpha_composite(badge, ((SIZE - badge.width) // 2, (SIZE - badge.height) // 2))
+except Exception:
+    font = ImageFont.truetype("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", 610)
+    draw.text((362, 150), "A", font=font, fill=(230, 167, 74, 255))
 
 for size, name in [
     (1024, "icon.png"),
