@@ -1,10 +1,13 @@
 use std::process::Command;
+use std::sync::OnceLock;
 
 use serde::Deserialize;
+use tokio::sync::{Mutex, RwLock};
 use zbus::Connection;
 
 use crate::error::AppError;
 use crate::model::{DisplayMode, DisplayOutput, DisplayState};
+use crate::providers::dbus;
 
 #[zbus::proxy(
     interface = "org.kde.ScreenBrightness",
@@ -30,27 +33,59 @@ trait BrightnessDisplay {
     fn max_brightness(&self) -> zbus::Result<i32>;
 }
 
-/// Fast session-bus path for dragging the brightness slider. Avoids spawning
-/// `busctl` for every input event.
-pub async fn set_brightness_live(percent: u32) -> Result<(), AppError> {
-    let connection = Connection::session().await?;
-    let root = ScreenBrightnessProxy::new(&connection).await?;
+static BRIGHTNESS_INFO: OnceLock<RwLock<Option<(String, u32)>>> = OnceLock::new();
+static BRIGHTNESS_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
+fn brightness_info_cache() -> &'static RwLock<Option<(String, u32)>> {
+    BRIGHTNESS_INFO.get_or_init(|| RwLock::new(None))
+}
+
+fn brightness_lock() -> &'static Mutex<()> {
+    BRIGHTNESS_LOCK.get_or_init(|| Mutex::new(()))
+}
+
+async fn brightness_info(connection: &Connection) -> Result<(String, u32), AppError> {
+    if let Some(info) = brightness_info_cache().read().await.clone() {
+        return Ok(info);
+    }
+
+    let root = ScreenBrightnessProxy::new(connection).await?;
     let names = root.displays_dbus_names().await.unwrap_or_default();
     let name = names
         .first()
         .cloned()
         .unwrap_or_else(|| "display0".to_string());
     let path = format!("/org/kde/ScreenBrightness/{name}");
+    let display = BrightnessDisplayProxy::builder(connection)
+        .path(path.clone())
+        .map_err(|error| AppError::new(error.to_string()))?
+        .build()
+        .await?;
+    let max = display.max_brightness().await.unwrap_or(10000).max(1) as u32;
 
-    let display = BrightnessDisplayProxy::builder(&connection)
+    let info = (path, max);
+    *brightness_info_cache().write().await = Some(info.clone());
+    Ok(info)
+}
+
+/// Fast session-bus path for dragging the brightness slider. The connection
+/// and display metadata are cached so each input event is a single D-Bus call.
+pub async fn set_brightness_live(percent: u32) -> Result<(), AppError> {
+    let _guard = brightness_lock().lock().await;
+    let connection = dbus::session().await?;
+    let (path, max) = brightness_info(connection).await?;
+
+    let display = BrightnessDisplayProxy::builder(connection)
         .path(path)
         .map_err(|error| AppError::new(error.to_string()))?
         .build()
         .await?;
 
-    let max = display.max_brightness().await.unwrap_or(10000).max(1) as u32;
     let value = (u64::from(percent.min(100)) * u64::from(max) / 100) as u32;
-    display.set_brightness(0, value).await?;
+    if let Err(error) = display.set_brightness(0, value).await {
+        *brightness_info_cache().write().await = None;
+        return Err(AppError::from(error));
+    }
     Ok(())
 }
 

@@ -1,5 +1,7 @@
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
+use tokio::sync::Mutex;
 use zbus::Connection;
 
 use crate::error::AppError;
@@ -105,9 +107,15 @@ trait Armoury {
     fn possible_values(&self) -> zbus::Result<Vec<i32>>;
 }
 
+static AURA_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
+fn aura_lock() -> &'static Mutex<()> {
+    AURA_LOCK.get_or_init(|| Mutex::new(()))
+}
+
 pub async fn read() -> Result<AsusState, AppError> {
-    let connection = Connection::system().await?;
-    let platform = PlatformProxy::new(&connection).await?;
+    let connection = crate::providers::dbus::system().await?;
+    let platform = PlatformProxy::new(connection).await?;
 
     let version = platform
         .version()
@@ -140,12 +148,12 @@ pub async fn read() -> Result<AsusState, AppError> {
         on_battery_label: profile_label(on_battery).to_string(),
     };
 
-    let aura = read_aura(&connection).await.ok();
-    let charge = read_armoury(&connection, "/xyz/ljones/asus_armoury/charge_mode")
+    let aura = read_aura(connection).await.ok();
+    let charge = read_armoury(connection, "/xyz/ljones/asus_armoury/charge_mode")
         .await
         .ok();
     let charge_threshold = platform.charge_control_end_threshold().await.ok();
-    let dgpu = read_armoury(&connection, "/xyz/ljones/asus_armoury/dgpu_disable")
+    let dgpu = read_armoury(connection, "/xyz/ljones/asus_armoury/dgpu_disable")
         .await
         .ok();
 
@@ -163,8 +171,8 @@ pub async fn set_profile(value: u32) -> Result<(), AppError> {
     if value > 2 {
         return Err(AppError::new("invalid ASUS platform profile"));
     }
-    let connection = Connection::system().await?;
-    let platform = PlatformProxy::new(&connection).await?;
+    let connection = crate::providers::dbus::system().await?;
+    let platform = PlatformProxy::new(connection).await?;
     platform.set_platform_profile(value).await?;
     Ok(())
 }
@@ -175,15 +183,16 @@ pub async fn set_charge_limit(percent: u8) -> Result<(), AppError> {
             "charge limit must be between 20 and 100 percent",
         ));
     }
-    let connection = Connection::system().await?;
-    let platform = PlatformProxy::new(&connection).await?;
+    let connection = crate::providers::dbus::system().await?;
+    let platform = PlatformProxy::new(connection).await?;
     platform.set_charge_control_end_threshold(percent).await?;
     Ok(())
 }
 
 pub async fn set_aura(request: AuraRequest) -> Result<(), AppError> {
-    let connection = Connection::system().await?;
-    let aura = AuraProxy::new(&connection).await?;
+    let _guard = aura_lock().lock().await;
+    let connection = crate::providers::dbus::system().await?;
+    let aura = AuraProxy::new(connection).await?;
 
     // The mode data carries the effect and colours; the mode property is the
     // authoritative selector, so write data first and then select the mode.
@@ -197,8 +206,9 @@ pub async fn set_aura(request: AuraRequest) -> Result<(), AppError> {
 /// Fast path used while a colour slider is being dragged. Only the mode data
 /// changes, so avoid two extra D-Bus property writes per input event.
 pub async fn set_aura_colour(request: AuraRequest) -> Result<(), AppError> {
-    let connection = Connection::system().await?;
-    let aura = AuraProxy::new(&connection).await?;
+    let _guard = aura_lock().lock().await;
+    let connection = crate::providers::dbus::system().await?;
+    let aura = AuraProxy::new(connection).await?;
     aura.set_led_mode_data(aura_data(&request)).await?;
     Ok(())
 }
