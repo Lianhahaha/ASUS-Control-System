@@ -242,6 +242,17 @@ Tauri 2 shell
 - No generic shell execution exposed to the frontend. The frontend can only
   send known commands.
 
+**Live-slider performance**
+
+- Cache the system and session D-Bus connections instead of reconnecting for
+  each input event.
+- Cache the PowerDevil display path and `MaxBrightness`; a brightness drag is
+  then one `SetBrightness` call per event.
+- Serialize Aura and brightness writes so concurrent input events cannot
+  interleave out of order.
+- Use `Html.Lazy` for wallpaper, theme, and status cards so slider updates do
+  not diff the entire page.
+
 **Privilege model**
 
 - System bus → `xyz.ljones.Asusd` (allowed for `wheel`/`users`; no polkit, no
@@ -392,6 +403,9 @@ Tauri 2 shell
 
 ### M4 — Polish & package
 - [x] Local user installer: binary, icon set, `.desktop`, KDE cache refresh.
+- [x] TUF-inspired gold shell: badge, rail navigation, segmented controls,
+  battery matrix, service grid, and RGB keyboard visual.
+- [x] Cached D-Bus live-slider path and lazy card rendering.
 - [ ] Presets (Gaming / Battery / Silent), tray, single instance.
 - [ ] Error/empty/loading states, light/dark support.
 - [ ] Arch packaging: PKGBUILD.
@@ -412,6 +426,10 @@ Tauri 2 shell
 - **Appearance:** unit tests for colour-scheme/cursor list parsing and file
   URL conversion; an ignored live round-trip re-applies the current themes,
   swaps and restores wallpaper, and re-applies the current display mode/scale.
+- **Live path:** ignored round-trips for RGB colour writes and brightness
+  writes verify the cached-connection path against the real daemon.
+- **UI:** visual checks on the target; synthetic mouse drags are unreliable
+  for WebKit range inputs, so a final manual drag check is part of QA.
 - **Integration (ignored by default, run on target):** snapshot probe against
   asusd, one profile round-trip, one display round-trip.
 - **Manual QA matrix:** 144/60 Hz, scale change, brightness min/max, every RGB

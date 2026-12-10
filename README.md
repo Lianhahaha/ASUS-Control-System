@@ -18,13 +18,14 @@ click time.
 > limit. The GPU toggle is intentionally read-only until M3. See
 > [`PLAN.md`](PLAN.md) for the architecture and roadmap.
 
-**Overview**
+## Design
 
-![Overview](docs/screenshot.png)
+A TUF-inspired dark shell: gold accent rail, a stylized TUF badge, segmented
+profile and charge controls, a battery matrix, a hardware-service grid, and an
+illuminated keyboard preview that follows the active RGB colour.
 
-**Display & Appearance**
-
-![Display & Appearance](docs/display.png)
+The TUF badge is a stylized recreation for this interface. ASUS and TUF are
+trademarks of ASUSTeK Computer Inc.; this project is not affiliated with ASUS.
 
 ---
 
@@ -58,7 +59,11 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
 - **Capability-driven UI** — probe the machine at startup and render only what
   actually works.
 - **Quick tabs** — switch between **Overview** and **Display & Appearance**;
-  press `o` or `d` as a shortcut.
+  press `o` or `d` as a shortcut. Section links jump to Lighting, Battery,
+  GPU Mode, and Profiles.
+- **Live slider path** — brightness and RGB writes reuse a cached D-Bus
+  connection and metadata, so a drag is one round trip per input event instead
+  of reconnecting and re-discovering the display every time.
 
 Fan curves, per-key RGB, and similar model-specific features are shown only
 when the hardware and `asusd` expose them.
