@@ -257,7 +257,11 @@ update msg model =
             ( model, Cmd.none )
 
         SetAura request ->
-            ( { model | busy = True, error = Nothing }, Api.setAura request )
+            let
+                updated =
+                    updateAura request model
+            in
+            ( { updated | error = Nothing }, Api.setAuraLive request )
 
         ChooseColourTarget target ->
             ( { model | colourTarget = target }, Cmd.none )
@@ -1390,8 +1394,11 @@ commitColour model aura target ( red, green, blue ) =
 
                 Secondary ->
                     { base | colour2 = [ red, green, blue ] }
+
+        updated =
+            updateAura request model
     in
-    ( { model | busy = True, error = Nothing }, Api.setAura request )
+    ( { updated | error = Nothing }, Api.setAuraLive request )
 
 
 currentAura : Model -> Maybe AuraState
@@ -1419,6 +1426,51 @@ currentColour target model =
 
         Nothing ->
             ( 255, 255, 255 )
+
+
+updateAura : AuraRequest -> Model -> Model
+updateAura request model =
+    case model.state of
+        Ready snapshot ->
+            case snapshot.asus of
+                Just asus ->
+                    case asus.aura of
+                        Just aura ->
+                            let
+                                modeLabel =
+                                    aura.modes
+                                        |> List.filter (\mode -> mode.id == request.mode)
+                                        |> List.head
+                                        |> Maybe.map .label
+                                        |> Maybe.withDefault aura.modeLabel
+
+                                nextAura =
+                                    { aura
+                                        | mode = request.mode
+                                        , modeLabel = modeLabel
+                                        , colour1 = request.colour1
+                                        , colour2 = request.colour2
+                                        , speed = request.speed
+                                        , direction = request.direction
+                                        , brightness = request.brightness
+                                    }
+                            in
+                            { model
+                                | state =
+                                    Ready
+                                        { snapshot
+                                            | asus = Just { asus | aura = Just nextAura }
+                                        }
+                            }
+
+                        Nothing ->
+                            model
+
+                Nothing ->
+                    model
+
+        _ ->
+            model
 
 
 updateAuraColour : ColourTarget -> ( Int, Int, Int ) -> Model -> Model

@@ -399,6 +399,10 @@ h1 {
   color: var(--text);
 }
 
+.chip.action:active {
+  transform: scale(0.97);
+}
+
 .chip.action.active {
   border-color: rgba(230, 167, 74, 0.55);
   background: rgba(230, 167, 74, 0.14);

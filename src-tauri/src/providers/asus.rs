@@ -203,16 +203,6 @@ pub async fn set_aura(request: AuraRequest) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Fast path used while a colour slider is being dragged. Only the mode data
-/// changes, so avoid two extra D-Bus property writes per input event.
-pub async fn set_aura_colour(request: AuraRequest) -> Result<(), AppError> {
-    let _guard = aura_lock().lock().await;
-    let connection = crate::providers::dbus::system().await?;
-    let aura = AuraProxy::new(connection).await?;
-    aura.set_led_mode_data(aura_data(&request)).await?;
-    Ok(())
-}
-
 fn aura_data(request: &AuraRequest) -> LedModeData {
     (
         0,

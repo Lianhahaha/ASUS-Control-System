@@ -68,7 +68,7 @@ pub async fn get_snapshot() -> Result<Snapshot, AppError> {
 
 #[tauri::command]
 pub async fn set_aura_live(request: AuraRequest) -> Result<(), AppError> {
-    asus::set_aura_colour(request).await
+    asus::set_aura(request).await
 }
 
 #[tauri::command]
