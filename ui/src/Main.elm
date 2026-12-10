@@ -2,12 +2,16 @@ module Main exposing (main)
 
 import Api
 import Browser
+import Browser.Dom
 import Browser.Events
 import Decode
 import Html exposing (..)
-import Html.Attributes exposing (alt, class, selected, src, style, type_, value)
+import Html.Attributes exposing (alt, class, id, selected, src, style, type_, value)
 import Html.Events exposing (on, onClick, onInput)
+import Html.Lazy
 import Json.Decode as Json
+import Process
+import Task
 import Types exposing (..)
 
 
@@ -57,6 +61,7 @@ type Msg
     | SetProfile Int
     | SetChargeLimit Int
     | GoToPage Page
+    | GoToSection Page String
     | LiveColour ColourTarget Int String
     | LiveBrightness Int
     | LiveNightLight Bool String
@@ -183,6 +188,9 @@ update msg model =
         GoToPage page ->
             ( { model | page = page }, Cmd.none )
 
+        GoToSection page sectionId ->
+            ( { model | page = page }, scrollToSection sectionId )
+
         LiveColour target channelIndex valueString ->
             case currentAura model of
                 Just aura ->
@@ -263,6 +271,17 @@ update msg model =
                     ( model, Cmd.none )
 
 
+scrollToSection : String -> Cmd Msg
+scrollToSection sectionId =
+    Process.sleep 80
+        |> Task.andThen (\_ -> Browser.Dom.getElement sectionId)
+        |> Task.andThen
+            (\element ->
+                Browser.Dom.setViewport 0 (max 0 (element.element.y - 28))
+            )
+        |> Task.attempt (\_ -> NoOp)
+
+
 subscriptions : Model -> Sub Msg
 subscriptions _ =
     Sub.batch
@@ -324,28 +343,43 @@ viewSidebar : Model -> Html Msg
 viewSidebar model =
     aside [ class "sidebar" ]
         [ div [ class "brand" ]
-            [ div [ class "brand-mark" ] [ text "A" ]
+            [ img [ src "assets/tuf-badge.svg", alt "ASUS TUF", class "tuf-badge" ] []
             , div []
-                [ div [ class "brand-name" ] [ text "ASUS Control" ]
-                , div [ class "brand-sub" ] [ text "System" ]
+                [ div [ class "brand-name" ] [ text "ASUS TUF" ]
+                , div [ class "brand-sub" ] [ text "System Control" ]
                 ]
             ]
         , nav [ class "side-nav" ]
-            [ sideNavButton model.page Overview "Overview" "System at a glance"
-            , sideNavButton model.page Appearance "Display & Appearance" "Screen & personalization"
+            [ sideNavButton model.page Overview "▦" "Overview"
+            , sideNavButton model.page Appearance "◫" "Display & Appearance"
+            , sideNavAnchor "☀" "Lighting" "keyboard"
+            , sideNavAnchor "▰" "Battery" "battery"
+            , sideNavAnchor "◈" "GPU Mode" "gpu"
+            , sideNavAnchor "≡" "Profiles" "profiles"
             ]
         , div [ class "sidebar-foot" ] (sidebarStatus model)
         ]
 
 
 sideNavButton : Page -> Page -> String -> String -> Html Msg
-sideNavButton current page label detail =
+sideNavButton current page icon label =
     button
         [ class ("side-nav-item" ++ activeClass (samePage current page))
         , onClick (GoToPage page)
         ]
-        [ span [ class "side-nav-label" ] [ text label ]
-        , span [ class "side-nav-detail" ] [ text detail ]
+        [ span [ class "nav-icon" ] [ text icon ]
+        , span [ class "side-nav-label" ] [ text label ]
+        ]
+
+
+sideNavAnchor : String -> String -> String -> Html Msg
+sideNavAnchor icon label sectionId =
+    button
+        [ class "side-nav-item"
+        , onClick (GoToSection Overview sectionId)
+        ]
+        [ span [ class "nav-icon" ] [ text icon ]
+        , span [ class "side-nav-label" ] [ text label ]
         ]
 
 
@@ -363,6 +397,7 @@ sidebarStatus model =
                         (Maybe.map (\asus -> "asusd " ++ asus.daemonVersion) snapshot.asus)
                     )
                 ]
+            , div [ class "side-meta" ] [ text ("kernel " ++ snapshot.system.kernel) ]
             , div [ class "side-meta" ]
                 [ text (snapshot.system.sessionType ++ " · " ++ snapshot.system.desktop) ]
             ]
@@ -483,15 +518,21 @@ viewOverview : Model -> Snapshot -> Html Msg
 viewOverview model snapshot =
     div [ class "overview" ]
         [ div [ class "overview-col" ]
-            [ profileCard snapshot.asus
-            , batteryCard snapshot.battery
-            , chargeCard snapshot.asus
-            , capabilityCard snapshot.capabilities
+            [ div [ id "profiles", class "anchor" ]
+                [ Html.Lazy.lazy profileCard snapshot.asus ]
+            , div [ id "battery", class "anchor" ]
+                [ Html.Lazy.lazy batteryCard snapshot.battery ]
+            , div [ id "charge", class "anchor" ]
+                [ Html.Lazy.lazy chargeCard snapshot.asus ]
+            , div [ id "detected", class "anchor" ]
+                [ Html.Lazy.lazy capabilityCard snapshot.capabilities ]
             ]
         , div [ class "overview-col main" ]
-            [ keyboardCard model snapshot.asus
-            , gpuCard (Maybe.andThen .dgpu snapshot.asus)
-            , warningsCard snapshot.capabilities.warnings
+            [ div [ id "keyboard", class "anchor" ]
+                [ keyboardCard model snapshot.asus ]
+            , div [ id "gpu", class "anchor" ]
+                [ Html.Lazy.lazy gpuCard (Maybe.andThen .dgpu snapshot.asus) ]
+            , Html.Lazy.lazy warningsCard snapshot.capabilities.warnings
             ]
         ]
 
@@ -500,14 +541,14 @@ viewDisplaySection : Snapshot -> Html Msg
 viewDisplaySection snapshot =
     div [ class "appearance-page" ]
         [ div [ class "appearance-row top" ]
-            [ displayCard snapshot.display
-            , nightLightCard snapshot.appearance.nightLight
+            [ Html.Lazy.lazy displayCard snapshot.display
+            , Html.Lazy.lazy nightLightCard snapshot.appearance.nightLight
             ]
         , div [ class "appearance-row middle" ]
-            [ wallpaperCard snapshot.appearance
-            , lockWallpaperCard snapshot.appearance
+            [ Html.Lazy.lazy wallpaperCard snapshot.appearance
+            , Html.Lazy.lazy lockWallpaperCard snapshot.appearance
             ]
-        , themeCard snapshot.appearance
+        , Html.Lazy.lazy themeCard snapshot.appearance
         , appearanceError snapshot.appearance.error
         ]
 
@@ -941,11 +982,16 @@ profileCard maybeAsus =
                 [ muted "asusd is not available" ]
 
             Just asus ->
-                [ div [ class "big" ] [ text asus.profiles.currentLabel ]
-                , row ("On AC: " ++ asus.profiles.onAcLabel)
-                , row ("On battery: " ++ asus.profiles.onBatteryLabel)
-                , div [ class "row label" ] [ text "Switch profile" ]
-                , chips (List.map (profileChoiceButton asus.profiles.current) asus.profiles.choices)
+                [ div [ class "card-title-row" ]
+                    [ div [ class "big" ] [ text asus.profiles.currentLabel ]
+                    , span [ class "muted small" ] [ text "Performance" ]
+                    ]
+                , div [ class "profile-meta" ]
+                    [ span [ class "chip" ] [ text ("On AC: " ++ asus.profiles.onAcLabel) ]
+                    , span [ class "chip" ] [ text ("Battery: " ++ asus.profiles.onBatteryLabel) ]
+                    ]
+                , div [ class "segmented" ]
+                    (List.map (profileChoiceButton asus.profiles.current) asus.profiles.choices)
                 , div [ class "muted small" ]
                     [ text "Managed by asusd · applies immediately." ]
                 ]
@@ -954,11 +1000,21 @@ profileCard maybeAsus =
 
 profileChoiceButton : Int -> ProfileChoice -> Html Msg
 profileChoiceButton current choice =
+    let
+        active =
+            choice.value == current
+    in
     button
-        [ class ("chip action" ++ activeClass (choice.value == current))
+        [ class ("segment" ++ activeClass active)
         , onClick (SetProfile choice.value)
         ]
-        [ text choice.label ]
+        [ span [] [ text choice.label ]
+        , if active then
+            span [ class "segment-sub" ] [ text "Active" ]
+
+          else
+            text ""
+        ]
 
 
 keyboardCard : Model -> Maybe AsusState -> Html Msg
@@ -986,8 +1042,10 @@ keyboardCard model maybeAsus =
                         , text ("  " ++ aura.speed ++ " · " ++ aura.direction)
                         ]
                     ]
-                , div [ class "row label" ] [ text "Effect" ]
+                , div [ class "keyboard-visual", style "color" (rgbString aura.colour1) ] []
+                , div [ class "row label" ] [ text "Effect presets" ]
                 , chips (List.map (auraModeButton base aura.mode) aura.modes)
+                , div [ class "row label" ] [ text "Colour calibration" ]
                 , div [ class "colour-editor" ]
                     [ div [ class "colour-preview", style "background" (previewGradient aura target ( red, green, blue )) ] []
                     , div [ class "colour-head" ]
@@ -1031,24 +1089,39 @@ batteryCard maybeBattery =
                 [ muted "No battery found" ]
 
             Just battery ->
-                [ div [ class "big" ] [ text (String.fromInt battery.capacity ++ "%") ]
-                , row battery.status
-                , row
-                    (case battery.health of
-                        Just health ->
-                            "Health " ++ formatPercent health
+                let
+                    health =
+                        Maybe.withDefault (toFloat battery.capacity) battery.health
 
-                        Nothing ->
-                            "Health unknown"
+                    filled =
+                        round (clamp 0 100 health / 10)
+                in
+                [ div [ class "card-title-row" ]
+                    [ div [ class "big" ] [ text (formatPercent health) ]
+                    , span [ class "muted small" ] [ text "Battery health" ]
+                    ]
+                , div [ class "battery-bar" ]
+                    (List.indexedMap
+                        (\index _ ->
+                            div
+                                [ class
+                                    ("battery-cell"
+                                        ++ (if index < filled then " filled" else "")
+                                    )
+                                ]
+                                []
+                        )
+                        (List.range 0 9)
                     )
                 , row
                     (case battery.cycles of
                         Just cycles ->
-                            String.fromInt cycles ++ " cycles"
+                            "Health " ++ formatPercent health ++ " · " ++ String.fromInt cycles ++ " cycles"
 
                         Nothing ->
-                            "Cycles unknown"
+                            "Health " ++ formatPercent health
                     )
+                , row battery.status
                 ]
         )
 
@@ -1061,18 +1134,22 @@ chargeCard maybeAsus =
                 [ muted "asusd is not available" ]
 
             Just asus ->
-                [ row
+                [ div [ class "card-title-row" ]
+                    [ div [ class "big" ]
+                        [ text
+                            (Maybe.withDefault "unknown"
+                                (Maybe.map (\val -> String.fromInt val ++ "%") asus.chargeThreshold)
+                            )
+                        ]
+                    , span [ class "muted small" ] [ text "Charge limit" ]
+                    ]
+                , div [ class "segmented" ]
+                    (List.map (chargeLimitButton asus.chargeThreshold) [ 100, 80, 60 ])
+                , row
                     ("Firmware mode: "
                         ++ Maybe.withDefault "unknown" (Maybe.map .currentLabel asus.charge)
                         ++ " · read-only"
                     )
-                , row
-                    ("Kernel limit: "
-                        ++ Maybe.withDefault "unknown"
-                            (Maybe.map (\val -> String.fromInt val ++ "%") asus.chargeThreshold)
-                    )
-                , div [ class "row label" ] [ text "Set limit" ]
-                , chips (List.map (chargeLimitButton asus.chargeThreshold) [ 100, 80, 60 ])
                 , div [ class "muted small" ]
                     [ text "Uses the kernel charge threshold and applies immediately." ]
                 ]
@@ -1081,37 +1158,63 @@ chargeCard maybeAsus =
 
 chargeLimitButton : Maybe Int -> Int -> Html Msg
 chargeLimitButton current value =
+    let
+        active =
+            Just value == current
+    in
     button
-        [ class ("chip action" ++ activeClass (Just value == current))
+        [ class ("segment" ++ activeClass active)
         , onClick (SetChargeLimit value)
         ]
-        [ text (String.fromInt value ++ "%") ]
+        [ span [] [ text (String.fromInt value ++ "%") ]
+        , if active then
+            span [ class "segment-sub" ] [ text "Set" ]
+
+          else
+            text ""
+        ]
 
 
 gpuCard : Maybe ArmouryAttr -> Html Msg
 gpuCard maybeAttr =
-    card "GPU mode"
+    card "GPU Architecture"
         (case maybeAttr of
             Nothing ->
                 [ muted "Not available on this machine" ]
 
             Just attr ->
-                [ div [ class "big" ] [ text attr.currentLabel ]
+                [ div [ class "card-title-row" ]
+                    [ div [ class "big" ] [ text ("GPU controller: " ++ attr.currentLabel) ]
+                    , span [ class "muted small" ] [ text "dGPU" ]
+                    ]
+                , div [ class "row" ]
+                    [ span [ class "chip ok" ] [ text "Integrated GPU" ]
+                    , span [ class "chip" ] [ text "dGPU" ]
+                    , span [ class "chip off" ] [ text "Read-only" ]
+                    ]
                 , div [ class "muted small" ]
-                    [ text "Read-only in this build. Switching requires a reboot and lands with the M3 GPU control." ]
+                    [ text "Direct dGPU mode active · reboot required to switch · M3." ]
                 ]
         )
 
 
 capabilityCard : Capabilities -> Html Msg
 capabilityCard capabilities =
-    card "Detected"
-        [ div [ class "chips" ]
-            [ badge "asusd" capabilities.asusd
-            , badge "Aura" capabilities.aura
-            , badge "KDE display" capabilities.kscreen
-            , badge "power-profiles-daemon" capabilities.powerProfilesDaemon
+    card "Hardware Detection / Services"
+        [ div [ class "service-grid" ]
+            [ service "asusd-daemon" capabilities.asusd
+            , service "aura-service" capabilities.aura
+            , service "kde-display" capabilities.kscreen
+            , service "power-profiles" capabilities.powerProfilesDaemon
             ]
+        ]
+
+
+service : String -> Bool -> Html Msg
+service label available =
+    div [ class "service-item" ]
+        [ span [ class ("dot " ++ availabilityClass available) ] []
+        , span [] [ text label ]
         ]
 
 

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="tuf-gold" x1="18" y1="8" x2="110" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F7E3B2"/>
+      <stop offset="0.45" stop-color="#E2B760"/>
+      <stop offset="1" stop-color="#A56E1E"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 6 116 22 108 82 64 122 20 82 12 22Z" fill="#11151C" stroke="url(#tuf-gold)" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M33 34h62" stroke="#F7E3B2" stroke-width="5" stroke-linecap="round"/>
+  <path d="M39 47h15l-8 39H31Z" fill="url(#tuf-gold)"/>
+  <path d="M61 47h15l-8 39H53Z" fill="url(#tuf-gold)"/>
+  <path d="M83 47h15l-8 39H75Z" fill="url(#tuf-gold)"/>
+</svg>
