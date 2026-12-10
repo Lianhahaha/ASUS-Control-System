@@ -168,7 +168,11 @@ update msg model =
             ( { model | busy = True, error = Nothing }, Api.setCursorTheme name )
 
         SetNightLight enabled temperature ->
-            ( { model | busy = True, error = Nothing }, Api.setNightLight enabled temperature )
+            let
+                updated =
+                    updateNightLight enabled temperature model
+            in
+            ( { updated | error = Nothing }, Api.setNightLightLive enabled temperature )
 
         SetDisplayMode output modeId ->
             ( { model | busy = True, error = Nothing }, Api.setDisplayMode output modeId )
@@ -180,10 +184,18 @@ update msg model =
             ( { model | busy = True, error = Nothing }, Api.setBrightness percent )
 
         SetProfile profile ->
-            ( { model | busy = True, error = Nothing }, Api.setProfile profile )
+            let
+                updated =
+                    updateProfile profile model
+            in
+            ( { updated | error = Nothing }, Api.setProfileLive profile )
 
         SetChargeLimit percent ->
-            ( { model | busy = True, error = Nothing }, Api.setChargeLimit percent )
+            let
+                updated =
+                    updateChargeLimit percent model
+            in
+            ( { updated | error = Nothing }, Api.setChargeLimitLive percent )
 
         GoToPage page ->
             ( { model | page = page }, Cmd.none )
@@ -1426,6 +1438,65 @@ currentColour target model =
 
         Nothing ->
             ( 255, 255, 255 )
+
+
+updateProfile : Int -> Model -> Model
+updateProfile value model =
+    case model.state of
+        Ready snapshot ->
+            case snapshot.asus of
+                Just asus ->
+                    let
+                        baseProfiles =
+                            asus.profiles
+
+                        label =
+                            baseProfiles.choices
+                                |> List.filter (\choice -> choice.value == value)
+                                |> List.head
+                                |> Maybe.map .label
+                                |> Maybe.withDefault baseProfiles.currentLabel
+
+                        profiles =
+                            { baseProfiles
+                                | current = value
+                                , currentLabel = label
+                            }
+                    in
+                    { model
+                        | state =
+                            Ready
+                                { snapshot
+                                    | asus = Just { asus | profiles = profiles }
+                                }
+                    }
+
+                Nothing ->
+                    model
+
+        _ ->
+            model
+
+
+updateChargeLimit : Int -> Model -> Model
+updateChargeLimit value model =
+    case model.state of
+        Ready snapshot ->
+            case snapshot.asus of
+                Just asus ->
+                    { model
+                        | state =
+                            Ready
+                                { snapshot
+                                    | asus = Just { asus | chargeThreshold = Just value }
+                                }
+                    }
+
+                Nothing ->
+                    model
+
+        _ ->
+            model
 
 
 updateAura : AuraRequest -> Model -> Model

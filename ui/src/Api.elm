@@ -6,6 +6,7 @@ port module Api exposing
     , setBrightness
     , setBrightnessLive
     , setChargeLimit
+    , setChargeLimitLive
     , setColorScheme
     , setCursorTheme
     , setDesktopTheme
@@ -17,6 +18,7 @@ port module Api exposing
     , setNightLight
     , setNightLightLive
     , setProfile
+    , setProfileLive
     , setWallpaper
     , toElm
     )
@@ -85,6 +87,26 @@ setChargeLimit percent =
         (Encode.object
             [ ( "kind", Encode.string "setChargeLimit" )
             , ( "percent", Encode.int percent )
+            ]
+        )
+
+
+setChargeLimitLive : Int -> Cmd msg
+setChargeLimitLive percent =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setChargeLimitLive" )
+            , ( "percent", Encode.int percent )
+            ]
+        )
+
+
+setProfileLive : Int -> Cmd msg
+setProfileLive profile =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setProfileLive" )
+            , ( "profile", Encode.int profile )
             ]
         )
 

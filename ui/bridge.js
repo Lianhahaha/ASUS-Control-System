@@ -79,8 +79,20 @@
           await snapshot("set_profile", { profile: message.profile });
           break;
 
+        case "setProfileLive":
+          await tauri.core.invoke("set_profile_live", {
+            profile: message.profile
+          });
+          break;
+
         case "setChargeLimit":
           await snapshot("set_charge_limit", { percent: message.percent });
+          break;
+
+        case "setChargeLimitLive":
+          await tauri.core.invoke("set_charge_limit_live", {
+            percent: message.percent
+          });
           break;
 
         case "setWallpaper":

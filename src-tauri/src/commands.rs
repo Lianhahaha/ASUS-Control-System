@@ -88,9 +88,19 @@ pub async fn set_profile(profile: u32) -> Result<Snapshot, AppError> {
 }
 
 #[tauri::command]
+pub async fn set_profile_live(profile: u32) -> Result<(), AppError> {
+    asus::set_profile(profile).await
+}
+
+#[tauri::command]
 pub async fn set_charge_limit(percent: u8) -> Result<Snapshot, AppError> {
     asus::set_charge_limit(percent).await?;
     get_snapshot().await
+}
+
+#[tauri::command]
+pub async fn set_charge_limit_live(percent: u8) -> Result<(), AppError> {
+    asus::set_charge_limit(percent).await
 }
 
 #[tauri::command]
