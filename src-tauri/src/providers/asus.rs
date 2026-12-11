@@ -83,6 +83,10 @@ trait Aura {
     #[zbus(property)]
     #[zbus(name = "SupportedBasicModes")]
     fn supported_basic_modes(&self) -> zbus::Result<Vec<u32>>;
+
+    #[zbus(property)]
+    #[zbus(name = "SupportedBrightness")]
+    fn supported_brightness(&self) -> zbus::Result<Vec<u32>>;
 }
 
 #[zbus::proxy(
@@ -104,9 +108,29 @@ trait Armoury {
 }
 
 static AURA_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+static AURA_LIMITS: OnceLock<(Vec<u32>, u32)> = OnceLock::new();
 
 fn aura_lock() -> &'static Mutex<()> {
     AURA_LOCK.get_or_init(|| Mutex::new(()))
+}
+
+async fn aura_limits(aura: &AuraProxy<'_>) -> (Vec<u32>, u32) {
+    if let Some(limits) = AURA_LIMITS.get() {
+        return limits.clone();
+    }
+
+    let modes = aura.supported_basic_modes().await.unwrap_or_default();
+    let max_brightness = aura
+        .supported_brightness()
+        .await
+        .ok()
+        .and_then(|values| values.into_iter().max())
+        .unwrap_or(3);
+    let limits = (modes, max_brightness);
+    if !limits.0.is_empty() {
+        let _ = AURA_LIMITS.set(limits.clone());
+    }
+    limits
 }
 
 pub async fn read() -> Result<AsusState, AppError> {
@@ -186,9 +210,29 @@ pub async fn set_charge_limit(percent: u8) -> Result<(), AppError> {
 }
 
 pub async fn set_aura(request: AuraRequest) -> Result<(), AppError> {
+    if !matches!(request.speed.as_str(), "Low" | "Med" | "High") {
+        return Err(AppError::new("invalid Aura speed"));
+    }
+    if !matches!(request.direction.as_str(), "Left" | "Right" | "Up" | "Down") {
+        return Err(AppError::new("invalid Aura direction"));
+    }
+
     let _guard = aura_lock().lock().await;
     let connection = crate::providers::dbus::system().await?;
     let aura = AuraProxy::new(connection).await?;
+    let (modes, max_brightness) = aura_limits(&aura).await;
+
+    if !modes.is_empty() && !modes.contains(&request.mode) {
+        return Err(AppError::new(format!(
+            "Aura mode {} is not supported by this keyboard",
+            request.mode
+        )));
+    }
+    if request.brightness > max_brightness {
+        return Err(AppError::new(format!(
+            "Aura brightness must be between 0 and {max_brightness}"
+        )));
+    }
 
     // Select the mode first. Writing effect data while the old mode is still
     // active makes asusd reject the change with "Aura effect is not supported".
