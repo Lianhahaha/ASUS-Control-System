@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use tokio::sync::Mutex;
@@ -84,9 +83,6 @@ trait Aura {
     #[zbus(property)]
     #[zbus(name = "SupportedBasicModes")]
     fn supported_basic_modes(&self) -> zbus::Result<Vec<u32>>;
-
-    #[zbus(name = "AllModeData")]
-    fn all_mode_data(&self) -> zbus::Result<HashMap<u32, LedModeData>>;
 }
 
 #[zbus::proxy(
@@ -234,26 +230,16 @@ async fn read_aura(connection: &Connection) -> Result<AuraState, AppError> {
     };
 
     let brightness = proxy.brightness().await.unwrap_or(0);
-    let mut modes: Vec<AuraMode> = match proxy.all_mode_data().await {
-        Ok(data) => data
-            .keys()
-            .copied()
-            .map(|id| AuraMode {
-                id,
-                label: aura_mode_label(id).to_string(),
-            })
-            .collect(),
-        Err(_) => proxy
-            .supported_basic_modes()
-            .await
-            .unwrap_or_default()
-            .into_iter()
-            .map(|id| AuraMode {
-                id,
-                label: aura_mode_label(id).to_string(),
-            })
-            .collect(),
-    };
+    let mut modes: Vec<AuraMode> = proxy
+        .supported_basic_modes()
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|id| AuraMode {
+            id,
+            label: aura_mode_label(id).to_string(),
+        })
+        .collect();
     modes.sort_by_key(|mode| mode.id);
 
     Ok(AuraState {
@@ -311,7 +297,7 @@ fn aura_mode_label(value: u32) -> &'static str {
         1 => "Breathe",
         2 => "Rainbow Cycle",
         3 => "Rainbow Wave",
-        9 => "Pulse",
+        10 => "Pulse",
         _ => "Unknown",
     }
 }
