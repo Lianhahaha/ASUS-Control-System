@@ -440,7 +440,7 @@ fn read_night_light() -> NightLightState {
         .unwrap_or(false);
     let temperature = read_config("kwinrc", &["NightColor"], "NightTemperature")
         .and_then(|value| value.parse().ok())
-        .unwrap_or(6500);
+        .unwrap_or(4500);
 
     NightLightState {
         enabled,

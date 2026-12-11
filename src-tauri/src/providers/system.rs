@@ -27,11 +27,17 @@ pub fn read_battery() -> Option<BatteryState> {
     let capacity = read_u8(path.join("capacity"))?;
     let status = read_trim(path.join("status")).unwrap_or_else(|| "Unknown".to_string());
     let cycles = read_u32(path.join("cycle_count"));
-    // Some ECs expose energy_*, others only charge_*. Prefer energy, fall back
-    // to charge so battery health is not silently hidden.
-    let full = read_f64(path.join("energy_full")).or_else(|| read_f64(path.join("charge_full")));
-    let design = read_f64(path.join("energy_full_design"))
-        .or_else(|| read_f64(path.join("charge_full_design")));
+    // Keep the full/design pair in the same unit. Mixing energy_* and charge_*
+    // produces nonsense health values, so fall back as a pair.
+    let energy_full = read_f64(path.join("energy_full"));
+    let energy_design = read_f64(path.join("energy_full_design"));
+    let (full, design) = match (energy_full, energy_design) {
+        (Some(full), Some(design)) => (Some(full), Some(design)),
+        _ => (
+            read_f64(path.join("charge_full")),
+            read_f64(path.join("charge_full_design")),
+        ),
+    };
     let health = match (full, design) {
         (Some(full), Some(design)) if design > 0.0 => Some((full / design) * 100.0),
         _ => None,

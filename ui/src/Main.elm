@@ -265,7 +265,7 @@ update msg model =
         LiveNightLight enabled raw ->
             let
                 temperature =
-                    clamp 2500 6500 (Maybe.withDefault 6500 (String.toInt raw))
+                    clamp 2500 6500 (Maybe.withDefault 4500 (String.toInt raw))
             in
             ( updateNightLight enabled temperature model
             , Api.setNightLightLive enabled temperature

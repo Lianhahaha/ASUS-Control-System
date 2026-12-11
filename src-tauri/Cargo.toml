@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "A centralized control center for ASUS laptops on Arch Linux"
 authors = ["Lianhahaha"]
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.92"
 
 [lib]
 name = "asus_control_system_lib"
