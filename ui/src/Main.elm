@@ -1415,17 +1415,6 @@ controlBlock label content =
         ]
 
 
-chip : String -> Html msg
-chip label =
-    span [ class "chip" ] [ text label ]
-
-
-badge : String -> Bool -> Html msg
-badge label available =
-    span [ class ("chip " ++ availabilityClass available) ]
-        [ text (label ++ " · " ++ (if available then "available" else "missing")) ]
-
-
 availabilityClass : Bool -> String
 availabilityClass available =
     if available then
