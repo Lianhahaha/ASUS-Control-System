@@ -45,6 +45,8 @@ appearance/theme re-apply, display refresh 144↔60, night light on/off.
 | 5 | Input validation | Aura accepted arbitrary mode/speed/direction/brightness and forwarded them to asusd. | Validate against `SupportedBasicModes`, `SupportedBrightness`, and allowed speed/direction values. |
 | 6 | Keyboard | Global `o`/`d` shortcuts fired while a `<select>` was focused, hijacking text input. | Shortcuts now require `Ctrl`. |
 | 7 | Testing | No test covered actual mode changes, display refresh, night light, or Pulse. | Added live round-trips with restore. |
+| 8 | Error recovery | A failed optimistic live command left the UI showing the wrong value. | Bridge now refreshes the snapshot before reporting the error. |
+| 9 | Dead code | Unused Elm helpers remained after earlier UI iterations. | Removed `chip`, `badge`, and the unused hex parser helpers. |
 
 ### Medium — open / recommended
 
