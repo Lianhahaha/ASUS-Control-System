@@ -191,11 +191,14 @@ pub async fn read() -> Result<AsusState, AppError> {
 }
 
 pub async fn set_profile(value: u32) -> Result<(), AppError> {
-    if value > 2 {
-        return Err(AppError::new("invalid ASUS platform profile"));
-    }
     let connection = crate::providers::dbus::system().await?;
     let platform = PlatformProxy::new(connection).await?;
+    let choices = platform.platform_profile_choices().await?;
+    if !choices.contains(&value) {
+        return Err(AppError::new(format!(
+            "ASUS profile {value} is not offered by asusd"
+        )));
+    }
     platform.set_platform_profile(value).await?;
     Ok(())
 }
@@ -328,6 +331,8 @@ fn profile_label(value: u32) -> &'static str {
         0 => "Balanced",
         1 => "Performance",
         2 => "Quiet",
+        3 => "Low Power",
+        4 => "Custom",
         _ => "Unknown",
     }
 }
