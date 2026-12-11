@@ -481,6 +481,42 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "changes AC/battery profile preferences; run explicitly on the target machine"]
+    fn profile_preferences_round_trip() {
+        let before = tauri::async_runtime::block_on(super::get_snapshot())
+            .expect("snapshot")
+            .asus
+            .expect("asusd")
+            .profiles;
+        let target_ac = if before.on_ac == 0 { 1 } else { 0 };
+        let target_battery = if before.on_battery == 0 { 1 } else { 0 };
+
+        let result = tauri::async_runtime::block_on(super::set_profile_on_ac(target_ac))
+            .and_then(|_| {
+                tauri::async_runtime::block_on(super::set_profile_on_battery(target_battery))
+            })
+            .and_then(|_| {
+                let after = tauri::async_runtime::block_on(super::get_snapshot())
+                    .expect("snapshot after")
+                    .asus
+                    .expect("asusd")
+                    .profiles;
+                if after.on_ac == target_ac && after.on_battery == target_battery {
+                    Ok(())
+                } else {
+                    Err(crate::error::AppError::new(format!(
+                        "expected {target_ac}/{target_battery}, got {}/{}",
+                        after.on_ac, after.on_battery
+                    )))
+                }
+            });
+
+        let _ = tauri::async_runtime::block_on(super::set_profile_on_ac(before.on_ac));
+        let _ = tauri::async_runtime::block_on(super::set_profile_on_battery(before.on_battery));
+        result.expect("profile preference round trip");
+    }
+
+    #[test]
     #[ignore = "changes the ASUS performance profile; run explicitly on the target machine"]
     fn profile_round_trip() {
         let before = tauri::async_runtime::block_on(super::get_snapshot())
