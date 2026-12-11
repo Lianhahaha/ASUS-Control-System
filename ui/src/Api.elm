@@ -1,5 +1,7 @@
 port module Api exposing
-    ( pickWallpaper
+    ( applyPreset
+    , getLiveState
+    , pickWallpaper
     , requestSnapshot
     , setAura
     , setAuraLive
@@ -19,6 +21,8 @@ port module Api exposing
     , setNightLightLive
     , setProfile
     , setProfileLive
+    , setProfileOnAc
+    , setProfileOnBattery
     , setWallpaper
     , toElm
     )
@@ -37,6 +41,41 @@ port toElm : (Decode.Value -> msg) -> Sub msg
 requestSnapshot : Cmd msg
 requestSnapshot =
     fromElm (Encode.object [ ( "kind", Encode.string "getSnapshot" ) ])
+
+
+getLiveState : Cmd msg
+getLiveState =
+    fromElm (Encode.object [ ( "kind", Encode.string "getLiveState" ) ])
+
+
+applyPreset : String -> Cmd msg
+applyPreset name =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "applyPreset" )
+            , ( "name", Encode.string name )
+            ]
+        )
+
+
+setProfileOnAc : Int -> Cmd msg
+setProfileOnAc profile =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setProfileOnAc" )
+            , ( "profile", Encode.int profile )
+            ]
+        )
+
+
+setProfileOnBattery : Int -> Cmd msg
+setProfileOnBattery profile =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setProfileOnBattery" )
+            , ( "profile", Encode.int profile )
+            ]
+        )
 
 
 setAura : AuraRequest -> Cmd msg

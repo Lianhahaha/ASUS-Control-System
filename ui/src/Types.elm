@@ -6,7 +6,22 @@ type alias Snapshot =
     , display : DisplayState
     , appearance : AppearanceState
     , battery : Maybe BatteryState
+    , health : SystemHealth
     , capabilities : Capabilities
+    }
+
+type alias SystemHealth =
+    { cpuTemp : Maybe Float
+    , gpuTemp : Maybe Float
+    , fanRpm : Maybe Int
+    , powerWatts : Maybe Float
+    }
+
+type alias LiveState =
+    { asus : Maybe AsusState
+    , display : DisplayState
+    , battery : Maybe BatteryState
+    , health : SystemHealth
     }
 
 type alias SystemInfo =

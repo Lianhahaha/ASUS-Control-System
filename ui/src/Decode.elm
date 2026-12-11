@@ -1,4 +1,4 @@
-module Decode exposing (snapshot)
+module Decode exposing (liveState, snapshot)
 
 import Json.Decode as D exposing (Decoder)
 import Json.Decode.Pipeline exposing (optional, required)
@@ -7,13 +7,32 @@ import Types exposing (..)
 
 snapshot : Decoder Snapshot
 snapshot =
-    D.map6 Snapshot
+    D.map7 Snapshot
         (D.field "system" systemInfo)
         (D.field "asus" (D.nullable asusState))
         (D.field "display" displayState)
         (D.field "appearance" appearanceState)
         (D.field "battery" (D.nullable batteryState))
+        (D.field "health" systemHealth)
         (D.field "capabilities" capabilities)
+
+
+liveState : Decoder LiveState
+liveState =
+    D.map4 LiveState
+        (D.field "asus" (D.nullable asusState))
+        (D.field "display" displayState)
+        (D.field "battery" (D.nullable batteryState))
+        (D.field "health" systemHealth)
+
+
+systemHealth : Decoder SystemHealth
+systemHealth =
+    D.map4 SystemHealth
+        (D.field "cpu_temp" (D.nullable D.float))
+        (D.field "gpu_temp" (D.nullable D.float))
+        (D.field "fan_rpm" (D.nullable D.int))
+        (D.field "power_watts" (D.nullable D.float))
 
 
 systemInfo : Decoder SystemInfo

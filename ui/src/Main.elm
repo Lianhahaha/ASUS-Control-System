@@ -33,6 +33,7 @@ type ColourTarget
 type Page
     = Overview
     | Appearance
+    | Presets
 
 
 type LoadState
@@ -61,6 +62,9 @@ type Msg
     | SetBrightness Int
     | SetProfile Int
     | SetChargeLimit Int
+    | SetProfileOnAc Int
+    | SetProfileOnBattery Int
+    | ApplyPreset String
     | GoToPage Page
     | GoToSection Page String
     | LiveColour ColourTarget Int String
@@ -110,6 +114,19 @@ update msg model =
                                             ++ Json.errorToString error
                                         )
                                 , busy = False
+                              }
+                            , Cmd.none
+                            )
+
+                Ok "liveState" ->
+                    case Json.decodeValue (Json.field "data" Decode.liveState) value of
+                        Ok live ->
+                            ( mergeLiveState live model, Cmd.none )
+
+                        Err error ->
+                            ( { model
+                                | error =
+                                    Just ("Could not read live state: " ++ Json.errorToString error)
                               }
                             , Cmd.none
                             )
@@ -202,6 +219,23 @@ update msg model =
                     updateChargeLimit percent model
             in
             ( { updated | error = Nothing }, Api.setChargeLimitLive percent )
+
+        SetProfileOnAc profile ->
+            let
+                updated =
+                    updateProfileOnAc profile model
+            in
+            ( { updated | error = Nothing }, Api.setProfileOnAc profile )
+
+        SetProfileOnBattery profile ->
+            let
+                updated =
+                    updateProfileOnBattery profile model
+            in
+            ( { updated | error = Nothing }, Api.setProfileOnBattery profile )
+
+        ApplyPreset name ->
+            ( { model | busy = True, error = Nothing }, Api.applyPreset name )
 
         GoToPage page ->
             ( { model | page = page }
@@ -424,7 +458,7 @@ viewSidebar model =
             , sideNavAnchor "☀" "Lighting" "keyboard"
             , sideNavAnchor "▰" "Battery" "battery"
             , sideNavAnchor "◈" "GPU Mode" "gpu"
-            , sideNavAnchor "≡" "Profiles" "profiles"
+            , sideNavButton model.page Presets "≡" "Profiles"
             ]
         , div [ class "sidebar-foot" ] (sidebarStatus model)
         ]
@@ -456,7 +490,11 @@ sidebarStatus : Model -> List (Html Msg)
 sidebarStatus model =
     case model.state of
         Ready snapshot ->
-            [ div [ class "side-status" ]
+            [ div [ class "side-health-title" ] [ text "System Health" ]
+            , sideHealthRow "CPU" (tempText snapshot.health.cpuTemp)
+            , sideHealthRow "GPU" (tempText snapshot.health.gpuTemp)
+            , sideHealthRow "Fan" (rpmText snapshot.health.fanRpm)
+            , div [ class "side-status" ]
                 [ span [ class ("dot " ++ availabilityClass snapshot.capabilities.asusd) ] []
                 , text
                     (if snapshot.capabilities.asusd then
@@ -512,6 +550,9 @@ pageTitle page =
         Appearance ->
             "Display & Appearance"
 
+        Presets ->
+            "Profiles & Presets"
+
 
 pageSubtitle : Page -> String
 pageSubtitle page =
@@ -522,6 +563,9 @@ pageSubtitle page =
         Appearance ->
             "Screen, wallpaper, lock screen, themes, and night light."
 
+        Presets ->
+            "One-click modes and automatic AC/battery profile switching."
+
 
 samePage : Page -> Page -> Bool
 samePage left right =
@@ -530,6 +574,9 @@ samePage left right =
             True
 
         ( Appearance, Appearance ) ->
+            True
+
+        ( Presets, Presets ) ->
             True
 
         _ ->
@@ -586,6 +633,9 @@ viewDashboard model snapshot =
 
             Appearance ->
                 viewDisplaySection snapshot
+
+            Presets ->
+                viewPresets snapshot
         ]
 
 
@@ -597,6 +647,7 @@ viewOverview model snapshot =
                 [ Html.Lazy.lazy profileCard snapshot.asus ]
             , div [ id "battery", class "anchor" ]
                 [ Html.Lazy.lazy batteryCard snapshot.battery ]
+            , Html.Lazy.lazy healthCard snapshot.health
             , div [ id "charge", class "anchor" ]
                 [ Html.Lazy.lazy chargeCard snapshot.asus ]
             , div [ id "detected", class "anchor" ]
@@ -610,6 +661,132 @@ viewOverview model snapshot =
             , Html.Lazy.lazy warningsCard snapshot.capabilities.warnings
             ]
         ]
+
+
+healthCard : SystemHealth -> Html Msg
+healthCard health =
+    card "System Health"
+        [ div [ class "health-grid" ]
+            [ healthMetric "CPU" (tempText health.cpuTemp)
+            , healthMetric "GPU" (tempText health.gpuTemp)
+            , healthMetric "Fan" (rpmText health.fanRpm)
+            , healthMetric "Power" (powerText health.powerWatts)
+            ]
+        ]
+
+
+healthMetric : String -> String -> Html Msg
+healthMetric label value =
+    div [ class "health-metric" ]
+        [ span [ class "health-label" ] [ text label ]
+        , span [ class "health-value" ] [ text value ]
+        ]
+
+
+sideHealthRow : String -> String -> Html Msg
+sideHealthRow label value =
+    div [ class "side-health-row" ]
+        [ span [] [ text label ]
+        , span [ class "side-health-value" ] [ text value ]
+        ]
+
+
+tempText : Maybe Float -> String
+tempText maybeTemp =
+    case maybeTemp of
+        Just temp ->
+            String.fromInt (round temp) ++ " °C"
+
+        Nothing ->
+            "—"
+
+
+rpmText : Maybe Int -> String
+rpmText maybeRpm =
+    case maybeRpm of
+        Just rpm ->
+            String.fromInt rpm ++ " RPM"
+
+        Nothing ->
+            "—"
+
+
+powerText : Maybe Float -> String
+powerText maybePower =
+    case maybePower of
+        Just power ->
+            String.fromInt (round power) ++ " W"
+
+        Nothing ->
+            "—"
+
+
+viewPresets : Snapshot -> Html Msg
+viewPresets snapshot =
+    div [ class "presets-page" ]
+        [ card "Quick presets"
+            [ div [ class "row muted small" ]
+                [ text
+                    ("Current profile: "
+                        ++ Maybe.withDefault "unknown"
+                            (Maybe.map (\asus -> asus.profiles.currentLabel) snapshot.asus)
+                    )
+                ]
+            , div [ class "preset-grid" ]
+                [ presetCard "Gaming" "Performance · highest refresh · RGB on · charge 100%" "gaming"
+                , presetCard "Battery" "Quiet · 60 Hz · RGB off · charge 80%" "battery"
+                , presetCard "Silent" "Quiet · 60 Hz · RGB off · charge 80%" "silent"
+                ]
+            , div [ class "muted small" ]
+                [ text "dGPU mode stays unchanged while it is read-only." ]
+            ]
+        , card "Profile automation"
+            (case snapshot.asus of
+                Nothing ->
+                    [ muted "asusd is not available" ]
+
+                Just asus ->
+                    [ themeRow "On AC"
+                        (profileSelect asus.profiles.onAc asus.profiles.choices SetProfileOnAc)
+                    , themeRow "On battery"
+                        (profileSelect asus.profiles.onBattery asus.profiles.choices SetProfileOnBattery)
+                    , div [ class "muted small" ]
+                        [ text "asusd applies these when AC power changes." ]
+                    ]
+            )
+        ]
+
+
+presetCard : String -> String -> String -> Html Msg
+presetCard name description key =
+    div [ class "preset-card" ]
+        [ div [ class "preset-title" ] [ text name ]
+        , div [ class "muted small" ] [ text description ]
+        , button [ class "button", onClick (ApplyPreset key) ] [ text "Apply" ]
+        ]
+
+
+profileSelect : Int -> List ProfileChoice -> (Int -> Msg) -> Html Msg
+profileSelect current choices toMsg =
+    select
+        [ class "select"
+        , value (String.fromInt current)
+        , on "change"
+            (Json.map
+                (\raw -> toMsg (Maybe.withDefault current (String.toInt raw)))
+                targetValue
+            )
+        ]
+        (List.map
+            (\choice ->
+                option
+                    [ value (String.fromInt choice.value)
+                    , selected (choice.value == current)
+                    ]
+                    [ text choice.label ]
+            )
+            choices
+        )
 
 
 viewDisplaySection : Snapshot -> Html Msg
@@ -1613,6 +1790,47 @@ currentColour target model =
             ( 255, 255, 255 )
 
 
+mergeLiveState : LiveState -> Model -> Model
+mergeLiveState live model =
+    case model.state of
+        Ready snapshot ->
+            let
+                hasAsus =
+                    live.asus /= Nothing
+
+                hasAura =
+                    Maybe.map (\asus -> asus.aura /= Nothing) live.asus
+                        |> Maybe.withDefault False
+
+                hasKscreen =
+                    live.display.error == Nothing
+
+                baseCapabilities =
+                    snapshot.capabilities
+
+                capabilities =
+                    { baseCapabilities
+                        | asusd = hasAsus
+                        , aura = hasAura
+                        , kscreen = hasKscreen
+                    }
+            in
+            { model
+                | state =
+                    Ready
+                        { snapshot
+                            | asus = live.asus
+                            , display = live.display
+                            , battery = live.battery
+                            , health = live.health
+                            , capabilities = capabilities
+                        }
+            }
+
+        _ ->
+            model
+
+
 updateProfile : Int -> Model -> Model
 updateProfile value model =
     case model.state of
@@ -1635,6 +1853,61 @@ updateProfile value model =
                                 | current = value
                                 , currentLabel = label
                             }
+                    in
+                    { model
+                        | state =
+                            Ready
+                                { snapshot
+                                    | asus = Just { asus | profiles = profiles }
+                                }
+                    }
+
+                Nothing ->
+                    model
+
+        _ ->
+            model
+
+
+updateProfileOnAc : Int -> Model -> Model
+updateProfileOnAc value model =
+    updateProfilePreference True value model
+
+
+updateProfileOnBattery : Int -> Model -> Model
+updateProfileOnBattery value model =
+    updateProfilePreference False value model
+
+
+updateProfilePreference : Bool -> Int -> Model -> Model
+updateProfilePreference onAc value model =
+    case model.state of
+        Ready snapshot ->
+            case snapshot.asus of
+                Just asus ->
+                    let
+                        baseProfiles =
+                            asus.profiles
+
+                        label =
+                            baseProfiles.choices
+                                |> List.filter (\choice -> choice.value == value)
+                                |> List.head
+                                |> Maybe.map .label
+                                |> Maybe.withDefault
+                                    (if onAc then
+                                        baseProfiles.onAcLabel
+
+                                     else
+                                        baseProfiles.onBatteryLabel
+                                    )
+
+                        profiles =
+                            if onAc then
+                                { baseProfiles | onAc = value, onAcLabel = label }
+
+                            else
+                                { baseProfiles | onBattery = value, onBatteryLabel = label }
                     in
                     { model
                         | state =

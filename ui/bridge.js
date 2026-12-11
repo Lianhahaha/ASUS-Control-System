@@ -52,6 +52,28 @@
           await snapshot("get_snapshot");
           break;
 
+        case "getLiveState":
+          await tauri.core.invoke("get_live_state").then(function (data) {
+            send("liveState", { data: data });
+          });
+          break;
+
+        case "applyPreset":
+          await snapshot("apply_preset", { name: message.name });
+          break;
+
+        case "setProfileOnAc":
+          await tauri.core.invoke("set_profile_on_ac", {
+            profile: message.profile
+          });
+          break;
+
+        case "setProfileOnBattery":
+          await tauri.core.invoke("set_profile_on_battery", {
+            profile: message.profile
+          });
+          break;
+
         case "setAura":
           await snapshot("set_aura", { request: message.data });
           break;
@@ -181,4 +203,20 @@
       send("error", { message: message });
     }
   });
+
+  let livePollBusy = false;
+  async function pollLiveState() {
+    if (livePollBusy) return;
+    livePollBusy = true;
+    try {
+      const data = await tauri.core.invoke("get_live_state");
+      send("liveState", { data: data });
+    } catch (error) {
+      // Polling is best-effort; the explicit Refresh still reports errors.
+    }
+    livePollBusy = false;
+  }
+
+  setInterval(pollLiveState, 3000);
+  pollLiveState();
 })();
