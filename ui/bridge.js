@@ -164,6 +164,11 @@
           break;
       }
     } catch (error) {
+      try {
+        await snapshot("get_snapshot");
+      } catch (refreshError) {
+        // Keep the original error; a failed refresh must not hide it.
+      }
       send("error", { message: String(error) });
     }
   });
