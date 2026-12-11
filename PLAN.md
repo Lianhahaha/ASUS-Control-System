@@ -119,10 +119,11 @@ are detected at runtime so the app can adapt to other ASUS machines.
 
 ### v1.1 — polish (should)
 
-- Presets: **Gaming**, **Battery**, **Silent** (profile + refresh + RGB + GPU)
+- Presets: **Gaming**, **Battery**, **Silent** (profile + internal-display
+  refresh + RGB; only Battery changes the charge limit)
 - System tray with quick profile / refresh / RGB-off actions
-- Live D-Bus `PropertiesChanged` sync (changes made elsewhere appear instantly)
-- Last-used colours and presets persisted in `~/.config/asus-control-center/`
+- Live D-Bus `PropertiesChanged` sync instead of 3 s polling (future optimization)
+- Preset/profile preferences persist in asusd; no duplicate app-local config
 - Single-instance behaviour
 
 ### v2 — "centralize more" (could)

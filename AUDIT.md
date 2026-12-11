@@ -19,7 +19,7 @@ performed manually, with two independent reviewer agents plus static tooling.
 | --- | --- |
 | `cargo fmt --check` | clean |
 | `cargo clippy --all-targets -- -W clippy::all` | clean |
-| `cargo test` (unit) | 3 passed, 0 failed |
+| `cargo test` (unit) | 6 passed, 0 failed |
 | `elm make` | clean |
 | `bash -n scripts/*.sh` | all clean |
 | `shellcheck scripts/*.sh` | clean |
@@ -30,7 +30,9 @@ performed manually, with two independent reviewer agents plus static tooling.
 
 Passed: snapshot probe, profile switch, kernel charge limit, Aura colour,
 Aura effect (Breathe), Pulse (mode 10), brightness, wallpaper swap,
-appearance/theme re-apply, display refresh 144↔60, night light on/off.
+appearance/theme re-apply, display refresh 144↔60, night light on/off,
+live-state read, AC/battery profile preferences, and a full Battery preset
+round-trip with restore.
 
 ## Findings
 
@@ -437,7 +439,10 @@ Legend: **OK** reviewed/no issue, **FIXED** changed in this audit,
 - `decorate` — OK.
 - `snapshot` — OK.
 - `fromElm.subscribe` handler — **FIXED** reconciles with a snapshot before reporting live errors.
-- `state-changed` listener — **DEAD** backend never emits it; harmless.
+- Live polling — polls asusd/display/battery/health every 3 s; **FIXED** to pause during edits and while the window is hidden.
+- `getLiveState` — OK.
+- `applyPreset` / `setProfileOnAc` / `setProfileOnBattery` — OK.
+- `state-changed` listener — **REMOVED**; live sync now uses polling instead of an unimplemented backend event.
 
 ### Scripts / config
 - `build-ui.sh` — OK.
@@ -450,6 +455,26 @@ Legend: **OK** reviewed/no issue, **FIXED** changed in this audit,
 - `capabilities/default.json` — OK.
 - `Cargo.toml` — OK.
 - `elm.json` — OK.
+
+## Presets, health, and live-sync follow-up
+
+Added after the original audit: presets (Gaming/Battery/Silent), AC/battery
+profile automation, a health card with rolling temperature history, and live
+state polling. Findings from reviewing those additions:
+
+| Area | Finding | Status |
+| --- | --- | --- |
+| Preset display target | A preset changed the first KScreen output, which could be an external monitor. | **FIXED** — prefer `eDP`/`LVDS`, then an enabled connected output. |
+| Preset charge side effects | Gaming and Silent forced the charge limit to 100/80. | **FIXED** — only Battery sets 80; the others leave the limit untouched. |
+| Preset duplication | Battery and Silent were identical. | **FIXED** — Silent leaves the charge limit unchanged; copy updated. |
+| Live polling vs. edits | The 3 s poll could overwrite an optimistic slider/profile change with an older snapshot. | **FIXED** — polling pauses for 2 s after any mutation. |
+| Hidden window | Polling continued while the window was minimized, repeatedly spawning `kscreen-doctor`. | **FIXED** — polling stops while `document.hidden`. |
+| Preset re-entry | Apply buttons stayed enabled during a preset run, allowing overlapping writes. | **FIXED** — buttons disable and show “Applying…”. |
+| Health history | The card only showed instantaneous values. | **FIXED** — CPU/GPU sparklines keep the last 40 samples (about two minutes). |
+| Decoder drift | New DTO field names were not covered by a test. | **FIXED** — JSON-shape test asserts the snake_case names the Elm decoder expects. |
+| Display poll cost | Each poll spawns `kscreen-doctor -j`. | **OPEN** — acceptable at 3 s while visible; a KWin D-Bus signal would be cheaper. |
+| Appearance sync | Theme/wallpaper/night-light changes made in System Settings are not part of the polled live state. | **OPEN** — appearance reads spawn subprocesses, so they remain manual-refresh. |
+| Health sources | Fan RPM comes from the `asus` hwmon; some models expose no fan sensor and show `—`. Power is battery charge/discharge watts, not wall draw. | **DOCUMENTED** — labels say “Battery draw”; missing values render as `—`. |
 
 ## Residual risks
 
