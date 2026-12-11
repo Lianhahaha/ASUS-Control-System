@@ -75,6 +75,55 @@ appearance/theme re-apply, display refresh 144↔60, night light on/off.
 - `PPD` conflict is surfaced as a warning only; it can still override profile changes.
 - Full theme switching can reset the Plasma layout; a confirmation would be safer.
 
+## Independent reviewer follow-up
+
+Two independent reviewers (Rust backend and Elm/JS/scripts) audited the tree at
+commit `f32c289`. Their findings were triaged; the table records what changed.
+The matrix below reflects the initial audit and is superseded here where noted.
+
+### Additional critical/high findings fixed
+
+| Area | Finding | Status |
+| --- | --- | --- |
+| asusd absence | `Proxy::new` does not contact the bus; missing asusd/objects produced fake `Ok` state, a fake “connected” UI, and fake profile/charge/RGB cards. | **FIXED** — `NameHasOwner` check plus required core reads; Aura/Armoury reads now fail closed. |
+| Elm change handlers | Resolution `<select>`, all theme `<select>`s, and the night-light slider decoded the DOM event object as a string, so they never fired. | **FIXED** — all four sites use `Html.Events.targetValue`. |
+| Profile portability | `set_profile` rejected daemon-advertised profiles above 2; labels for Low Power/Custom were missing. | **FIXED** — validate against `PlatformProfileChoices`; labels added. |
+| URL decoding | Elm required `current_wallpaper_url`, `lock_wallpaper_url`, and `preview_url`, which only the bridge injected. | **FIXED** — URL fields are optional in the decoders. |
+| Error gating | Bridge errors waited on a full snapshot before being shown. | **FIXED** — show the error first, then a 2 s bounded best-effort refresh, then keep the error visible. |
+| Clean build | A clean `tauri dev/build` could use a missing/stale `ui.js`. | **FIXED** — `beforeDevCommand`/`beforeBuildCommand` run the Elm build. |
+| Dead event listener | `state-changed` was listened for but never emitted. | **REMOVED** — no false promise of live external sync. |
+| Night-light default | Missing KWin key defaulted to 6500 K instead of the KWin default 4500 K. | **FIXED**. |
+| Battery health | Energy/charge units could be mixed; UI used state-of-charge as a health fallback. | **FIXED** — pair units consistently; unknown health is shown as unknown. |
+| MSRV | Declared Rust 1.77.2 while Tauri 2.13 requires 1.92. | **FIXED** — `rust-version = "1.92"`. |
+| Input hardening | Option-like theme/wallpaper values and control characters were accepted; `kdialog` failures were treated as cancel. | **FIXED**. |
+| KScreen parsing | One missing optional field failed the whole display probe. | **FIXED** — defaults per output/mode; disabled outputs report `off`. |
+
+### Additional UI fixes
+
+- Sidebar no longer claims “asusd connected” when the capability is false.
+- Brightness slider is disabled with “unavailable” when PowerDevil cannot report.
+- GPU card reflects `current`/`currentLabel` instead of always claiming dGPU enabled.
+- Page changes reset scroll to the top.
+- `touch-action: pan-y` allows vertical scrolling over the keyboard; keyboard
+  swipe remains horizontal.
+- Wallpaper placeholder is valid phrasing content inside the tile button.
+- Night-light marker no longer captures pointer events.
+- Added `:focus-visible` outlines for buttons, chips, segments, selects, ranges.
+
+### Still open after follow-up
+
+- Discover Aura/Armoury objects via `ObjectManager` instead of hardcoded TUF paths.
+- Add D-Bus/subprocess timeouts and reconnectable cached connections.
+- Display mode/scale keep-or-revert safety flow.
+- Enforce the PPD conflict instead of only warning.
+- CSP and asset-protocol scope hardening.
+- Expose `SupportedBrightness` maximum in the UI.
+- Serialize/coalesce live slider commands and add invoke timeouts.
+- Cache/split expensive appearance enumeration.
+- Add Elm decoder fixtures and accessibility labels/aria-live.
+- Remove remaining dead full-snapshot APIs or wire them for reconciliation.
+- Refresh screenshots and align PLAN/README with the implemented architecture.
+
 ## Function-by-function review
 
 Legend: **OK** reviewed/no issue, **FIXED** changed in this audit,
