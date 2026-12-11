@@ -87,12 +87,12 @@ fn battery_power() -> Option<f32> {
         .path();
 
     if let Some(power) = read_f64(path.join("power_now")) {
-        return Some((power / 1_000_000.0) as f32);
+        return Some((power.abs() / 1_000_000.0) as f32);
     }
 
     let current = read_f64(path.join("current_now"))?;
     let voltage = read_f64(path.join("voltage_now"))?;
-    Some((current * voltage / 1_000_000_000_000.0) as f32)
+    Some(((current * voltage).abs() / 1_000_000_000_000.0) as f32)
 }
 
 pub fn ppd_active() -> bool {

@@ -474,7 +474,7 @@ state polling. Findings from reviewing those additions:
 | Decoder drift | New DTO field names were not covered by a test. | **FIXED** — JSON-shape test asserts the snake_case names the Elm decoder expects. |
 | Display poll cost | Each poll spawns `kscreen-doctor -j`. | **OPEN** — acceptable at 3 s while visible; a KWin D-Bus signal would be cheaper. |
 | Appearance sync | Theme/wallpaper/night-light changes made in System Settings are not part of the polled live state. | **OPEN** — appearance reads spawn subprocesses, so they remain manual-refresh. |
-| Health sources | Fan RPM comes from the `asus` hwmon; some models expose no fan sensor and show `—`. Power is battery charge/discharge watts, not wall draw. | **DOCUMENTED** — labels say “Battery draw”; missing values render as `—`. |
+| Health sources | Fan RPM comes from the `asus` hwmon; some models expose no fan sensor and show `—`. Power is the battery charge/discharge magnitude, not wall draw. | **DOCUMENTED** — the label says “Battery power”; missing values render as `—`. |
 
 ## Residual risks
 

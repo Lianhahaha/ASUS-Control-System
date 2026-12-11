@@ -689,7 +689,7 @@ healthCard health history =
             [ healthMetric "CPU" (tempText health.cpuTemp) (List.map .cpuTemp history)
             , healthMetric "GPU" (tempText health.gpuTemp) (List.map .gpuTemp history)
             , healthMetric "Fan" (rpmText health.fanRpm) []
-            , healthMetric "Battery draw" (powerText health.powerWatts) []
+            , healthMetric "Battery power" (powerText health.powerWatts) []
             ]
         , div [ class "muted small health-note" ]
             [ text "Temperatures show the last 40 samples, about two minutes." ]
