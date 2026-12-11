@@ -164,18 +164,21 @@
           break;
       }
     } catch (error) {
+      const message = String(error);
+      send("error", { message: message });
       try {
-        await snapshot("get_snapshot");
+        await Promise.race([
+          snapshot("get_snapshot"),
+          new Promise(function (_resolve, reject) {
+            setTimeout(function () {
+              reject(new Error("snapshot refresh timed out"));
+            }, 2000);
+          })
+        ]);
       } catch (refreshError) {
-        // Keep the original error; a failed refresh must not hide it.
+        // The refresh is best-effort; never hide the original error.
       }
-      send("error", { message: String(error) });
+      send("error", { message: message });
     }
   });
-
-  if (tauri.event && tauri.event.listen) {
-    tauri.event.listen("state-changed", function (event) {
-      send("snapshot", { data: decorate(event.payload) });
-    });
-  }
 })();
