@@ -427,8 +427,9 @@ Tauri 2 shell
 - **Appearance:** unit tests for colour-scheme/cursor list parsing and file
   URL conversion; an ignored live round-trip re-applies the current themes,
   swaps and restores wallpaper, and re-applies the current display mode/scale.
-- **Live path:** ignored round-trips for RGB colour writes and brightness
-  writes verify the cached-connection path against the real daemon.
+- **Live path:** ignored round-trips for RGB colour/effect writes, brightness,
+  display refresh, night light, profile, and charge limit verify the real
+  daemon and restore the original state.
 - **UI:** visual checks on the target; synthetic mouse drags are unreliable
   for WebKit range inputs, so a final manual drag check is part of QA.
 - **Integration (ignored by default, run on target):** snapshot probe against
