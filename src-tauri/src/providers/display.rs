@@ -94,8 +94,8 @@ struct KscreenRoot {
     outputs: Vec<KscreenOutput>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 struct KscreenOutput {
     name: String,
     enabled: bool,
@@ -106,8 +106,8 @@ struct KscreenOutput {
     modes: Vec<KscreenMode>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 struct KscreenMode {
     id: String,
     name: String,
@@ -115,7 +115,7 @@ struct KscreenMode {
     size: KscreenSize,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 struct KscreenSize {
     width: u32,
     height: u32,
@@ -134,19 +134,18 @@ pub fn read() -> Result<DisplayState, AppError> {
     let outputs = root
         .outputs
         .into_iter()
+        .filter(|output| !output.name.is_empty())
         .map(|output| {
-            let current_mode = output
-                .modes
-                .iter()
-                .find(|mode| mode.id == output.current_mode_id)
-                .map(|mode| mode.name.clone())
-                .unwrap_or_else(|| {
-                    if output.enabled {
-                        "unknown".to_string()
-                    } else {
-                        "off".to_string()
-                    }
-                });
+            let current_mode = if !output.enabled {
+                "off".to_string()
+            } else {
+                output
+                    .modes
+                    .iter()
+                    .find(|mode| mode.id == output.current_mode_id)
+                    .map(|mode| mode.name.clone())
+                    .unwrap_or_else(|| "unknown".to_string())
+            };
 
             DisplayOutput {
                 name: output.name,
