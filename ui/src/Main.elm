@@ -204,7 +204,9 @@ update msg model =
             ( { updated | error = Nothing }, Api.setChargeLimitLive percent )
 
         GoToPage page ->
-            ( { model | page = page }, Cmd.none )
+            ( { model | page = page }
+            , Task.attempt (\_ -> NoOp) (Browser.Dom.setViewport 0 0)
+            )
 
         GoToSection page sectionId ->
             ( { model | page = page }, scrollToSection sectionId )
@@ -456,7 +458,13 @@ sidebarStatus model =
         Ready snapshot ->
             [ div [ class "side-status" ]
                 [ span [ class ("dot " ++ availabilityClass snapshot.capabilities.asusd) ] []
-                , text "asusd connected"
+                , text
+                    (if snapshot.capabilities.asusd then
+                        "asusd connected"
+
+                     else
+                        "asusd unavailable"
+                    )
                 ]
             , div [ class "side-meta" ]
                 [ text
@@ -785,27 +793,33 @@ scaleButton output scale =
 
 brightnessPanel : DisplayState -> Html Msg
 brightnessPanel state =
-    let
-        brightness =
-            Maybe.withDefault 50 state.brightness
-    in
-    div [ class "brightness-panel" ]
-        [ div [ class "panel-head" ]
-            [ span [] [ text "Brightness" ]
-            , span [ class "metric-inline" ] [ text (String.fromInt brightness ++ "%") ]
-            ]
-        , input
-            [ type_ "range"
-            , Html.Attributes.min "1"
-            , Html.Attributes.max "100"
-            , value (String.fromInt brightness)
-            , class "slider"
-            , onInput
-                (\raw -> LiveBrightness (Maybe.withDefault 50 (String.toInt raw)))
-            ]
-            []
-        , div [ class "row muted small" ] [ text "KDE PowerDevil · updates while dragging." ]
-        ]
+    case state.brightness of
+        Nothing ->
+            div [ class "brightness-panel" ]
+                [ div [ class "panel-head" ]
+                    [ span [] [ text "Brightness" ]
+                    , span [ class "metric-inline" ] [ text "—" ]
+                    ]
+                , div [ class "muted small" ] [ text "PowerDevil brightness is unavailable." ]
+                ]
+
+        Just brightness ->
+            div [ class "brightness-panel" ]
+                [ div [ class "panel-head" ]
+                    [ span [] [ text "Brightness" ]
+                    , span [ class "metric-inline" ] [ text (String.fromInt brightness ++ "%") ]
+                    ]
+                , input
+                    [ type_ "range"
+                    , Html.Attributes.min "1"
+                    , Html.Attributes.max "100"
+                    , value (String.fromInt brightness)
+                    , class "slider"
+                    , onInput (\raw -> LiveBrightness (Maybe.withDefault brightness (String.toInt raw)))
+                    ]
+                    []
+                , div [ class "row muted small" ] [ text "KDE PowerDevil · updates while dragging." ]
+                ]
 
 
 wallpaperCard : AppearanceState -> Html Msg
@@ -915,7 +929,7 @@ wallpaperTile target current item =
                     []
 
             Nothing ->
-                div [ class "wallpaper-tile-empty" ] []
+                span [ class "wallpaper-tile-empty" ] []
         , span [ class "wallpaper-name" ] [ text item.name ]
         ]
 
@@ -1249,15 +1263,22 @@ batteryCard maybeBattery =
 
             Just battery ->
                 let
-                    health =
-                        Maybe.withDefault (toFloat battery.capacity) battery.health
+                    healthText =
+                        case battery.health of
+                            Just health ->
+                                formatPercent health
+
+                            Nothing ->
+                                "unknown"
 
                     filled =
-                        round (clamp 0 100 health / 10)
+                        battery.health
+                            |> Maybe.map (\health -> round (clamp 0 100 health / 10))
+                            |> Maybe.withDefault 0
                 in
                 [ div [ class "card-title-row" ]
-                    [ div [ class "big" ] [ text (formatPercent health) ]
-                    , span [ class "muted small" ] [ text "Battery health" ]
+                    [ div [ class "big" ] [ text (String.fromInt battery.capacity ++ "%") ]
+                    , span [ class "muted small" ] [ text "Battery" ]
                     ]
                 , div [ class "battery-bar" ]
                     (List.indexedMap
@@ -1275,10 +1296,10 @@ batteryCard maybeBattery =
                 , row
                     (case battery.cycles of
                         Just cycles ->
-                            "Health " ++ formatPercent health ++ " · " ++ String.fromInt cycles ++ " cycles"
+                            "Health " ++ healthText ++ " · " ++ String.fromInt cycles ++ " cycles"
 
                         Nothing ->
-                            "Health " ++ formatPercent health
+                            "Health " ++ healthText
                     )
                 , row battery.status
                 ]
@@ -1342,17 +1363,37 @@ gpuCard maybeAttr =
                 [ muted "Not available on this machine" ]
 
             Just attr ->
+                let
+                    dgpuEnabled =
+                        attr.current == 0
+                in
                 [ div [ class "card-title-row" ]
                     [ div [ class "big" ] [ text ("GPU controller: " ++ attr.currentLabel) ]
                     , span [ class "muted small" ] [ text "dGPU" ]
                     ]
                 , div [ class "row" ]
                     [ span [ class "chip ok" ] [ text "Integrated GPU" ]
-                    , span [ class "chip" ] [ text "dGPU" ]
+                    , span
+                        [ class
+                            (if dgpuEnabled then
+                                "chip ok"
+
+                             else
+                                "chip off"
+                            )
+                        ]
+                        [ text "dGPU" ]
                     , span [ class "chip off" ] [ text "Read-only" ]
                     ]
                 , div [ class "muted small" ]
-                    [ text "Direct dGPU mode active · reboot required to switch · M3." ]
+                    [ text
+                        (if dgpuEnabled then
+                            "Direct dGPU mode active · reboot required to switch · M3."
+
+                         else
+                            "dGPU disabled · reboot required to switch · M3."
+                        )
+                    ]
                 ]
         )
 
