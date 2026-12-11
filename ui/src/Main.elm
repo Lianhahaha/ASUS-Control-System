@@ -6,7 +6,7 @@ import Browser.Dom
 import Browser.Events
 import Decode
 import Html exposing (..)
-import Html.Attributes exposing (alt, class, id, selected, src, style, type_, value)
+import Html.Attributes exposing (alt, class, disabled, id, selected, src, style, type_, value)
 import Html.Events exposing (on, onClick, onInput, targetValue)
 import Html.Lazy
 import Json.Decode as Json
@@ -22,6 +22,13 @@ type alias Model =
     , colourTarget : ColourTarget
     , page : Page
     , swipeStart : Maybe Float
+    , healthHistory : List HealthSample
+    }
+
+
+type alias HealthSample =
+    { cpuTemp : Maybe Float
+    , gpuTemp : Maybe Float
     }
 
 
@@ -85,6 +92,7 @@ init _ =
       , colourTarget = Primary
       , page = Overview
       , swipeStart = Nothing
+      , healthHistory = []
       }
     , Api.requestSnapshot
     )
@@ -102,6 +110,8 @@ update msg model =
                                 | state = Ready snapshot
                                 , busy = False
                                 , error = Nothing
+                                , healthHistory =
+                                    pushHealth snapshot.health model.healthHistory
                               }
                             , Cmd.none
                             )
@@ -121,7 +131,16 @@ update msg model =
                 Ok "liveState" ->
                     case Json.decodeValue (Json.field "data" Decode.liveState) value of
                         Ok live ->
-                            ( mergeLiveState live model, Cmd.none )
+                            let
+                                merged =
+                                    mergeLiveState live model
+                            in
+                            ( { merged
+                                | healthHistory =
+                                    pushHealth live.health model.healthHistory
+                              }
+                            , Cmd.none
+                            )
 
                         Err error ->
                             ( { model
@@ -635,7 +654,7 @@ viewDashboard model snapshot =
                 viewDisplaySection snapshot
 
             Presets ->
-                viewPresets snapshot
+                viewPresets model snapshot
         ]
 
 
@@ -647,7 +666,7 @@ viewOverview model snapshot =
                 [ Html.Lazy.lazy profileCard snapshot.asus ]
             , div [ id "battery", class "anchor" ]
                 [ Html.Lazy.lazy batteryCard snapshot.battery ]
-            , Html.Lazy.lazy healthCard snapshot.health
+            , Html.Lazy.lazy2 healthCard snapshot.health model.healthHistory
             , div [ id "charge", class "anchor" ]
                 [ Html.Lazy.lazy chargeCard snapshot.asus ]
             , div [ id "detected", class "anchor" ]
@@ -663,24 +682,59 @@ viewOverview model snapshot =
         ]
 
 
-healthCard : SystemHealth -> Html Msg
-healthCard health =
+healthCard : SystemHealth -> List HealthSample -> Html Msg
+healthCard health history =
     card "System Health"
         [ div [ class "health-grid" ]
-            [ healthMetric "CPU" (tempText health.cpuTemp)
-            , healthMetric "GPU" (tempText health.gpuTemp)
-            , healthMetric "Fan" (rpmText health.fanRpm)
-            , healthMetric "Power" (powerText health.powerWatts)
+            [ healthMetric "CPU" (tempText health.cpuTemp) (List.map .cpuTemp history)
+            , healthMetric "GPU" (tempText health.gpuTemp) (List.map .gpuTemp history)
+            , healthMetric "Fan" (rpmText health.fanRpm) []
+            , healthMetric "Battery draw" (powerText health.powerWatts) []
             ]
+        , div [ class "muted small health-note" ]
+            [ text "Temperatures show the last 40 samples, about two minutes." ]
         ]
 
 
-healthMetric : String -> String -> Html Msg
-healthMetric label value =
+healthMetric : String -> String -> List (Maybe Float) -> Html Msg
+healthMetric label value samples =
     div [ class "health-metric" ]
-        [ span [ class "health-label" ] [ text label ]
-        , span [ class "health-value" ] [ text value ]
+        [ div [ class "health-metric-head" ]
+            [ span [ class "health-label" ] [ text label ]
+            , span [ class "health-value" ] [ text value ]
+            ]
+        , if List.length samples < 2 then
+            div [ class "sparkline-empty" ] []
+
+          else
+            sparkline samples
         ]
+
+
+sparkline : List (Maybe Float) -> Html Msg
+sparkline samples =
+    div [ class "sparkline" ]
+        (samples
+            |> List.reverse
+            |> List.map
+                (\sample ->
+                    div
+                        [ class "spark-bar"
+                        , style "height" (sparkHeight sample)
+                        ]
+                        []
+                )
+        )
+
+
+sparkHeight : Maybe Float -> String
+sparkHeight maybeTemp =
+    case maybeTemp of
+        Nothing ->
+            "3%"
+
+        Just temp ->
+            String.fromFloat (8 + 92 * clamp 0 1 ((temp - 30) / 70)) ++ "%"
 
 
 sideHealthRow : String -> String -> Html Msg
@@ -721,8 +775,8 @@ powerText maybePower =
             "—"
 
 
-viewPresets : Snapshot -> Html Msg
-viewPresets snapshot =
+viewPresets : Model -> Snapshot -> Html Msg
+viewPresets model snapshot =
     div [ class "presets-page" ]
         [ card "Quick presets"
             [ div [ class "row muted small" ]
@@ -733,9 +787,9 @@ viewPresets snapshot =
                     )
                 ]
             , div [ class "preset-grid" ]
-                [ presetCard "Gaming" "Performance · highest refresh · RGB on · charge 100%" "gaming"
-                , presetCard "Battery" "Quiet · 60 Hz · RGB off · charge 80%" "battery"
-                , presetCard "Silent" "Quiet · 60 Hz · RGB off · charge 80%" "silent"
+                [ presetCard model.busy "Gaming" "Performance · highest refresh · RGB on" "gaming"
+                , presetCard model.busy "Battery" "Quiet · 60 Hz · RGB off · charge 80%" "battery"
+                , presetCard model.busy "Silent" "Quiet · 60 Hz · RGB off · charge unchanged" "silent"
                 ]
             , div [ class "muted small" ]
                 [ text "dGPU mode stays unchanged while it is read-only." ]
@@ -757,12 +811,24 @@ viewPresets snapshot =
         ]
 
 
-presetCard : String -> String -> String -> Html Msg
-presetCard name description key =
+presetCard : Bool -> String -> String -> String -> Html Msg
+presetCard busy name description key =
     div [ class "preset-card" ]
         [ div [ class "preset-title" ] [ text name ]
         , div [ class "muted small" ] [ text description ]
-        , button [ class "button", onClick (ApplyPreset key) ] [ text "Apply" ]
+        , button
+            [ class "button"
+            , disabled busy
+            , onClick (ApplyPreset key)
+            ]
+            [ text
+                (if busy then
+                    "Applying…"
+
+                 else
+                    "Apply"
+                )
+            ]
         ]
 
 
@@ -1788,6 +1854,16 @@ currentColour target model =
 
         Nothing ->
             ( 255, 255, 255 )
+
+
+pushHealth : SystemHealth -> List HealthSample -> List HealthSample
+pushHealth health history =
+    List.take 40
+        ({ cpuTemp = health.cpuTemp
+         , gpuTemp = health.gpuTemp
+         }
+            :: history
+        )
 
 
 mergeLiveState : LiveState -> Model -> Model
