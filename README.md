@@ -55,10 +55,11 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
   modes, plus separate profile choices for AC and battery power.
 - **Power & battery** — live performance-profile switching, kernel charge
   limit (60/80/100%), and battery health.
-- **System health** — CPU/GPU temperature, fan RPM, and battery power draw,
-  refreshed in the background every few seconds.
-- **Live state sync** — external changes from Fn keys, `asusctl`, or KDE are
-  polled back into the UI without needing a manual refresh.
+- **System health** — CPU/GPU temperature with a rolling two-minute graph,
+  fan RPM, and battery power draw, refreshed in the background.
+- **Live state sync** — external changes from Fn keys, `asusctl`, or KDE's
+  brightness controls are polled back into the UI without needing a manual
+  refresh.
 - **GPU** — current internal/hybrid/dGPU mode is reported; switching is
   explicitly read-only in this build because it requires a reboot.
 - **Overview** — model, kernel, daemon version, battery, profile, and the
