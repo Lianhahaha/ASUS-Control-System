@@ -7,7 +7,7 @@ import Browser.Events
 import Decode
 import Html exposing (..)
 import Html.Attributes exposing (alt, class, id, selected, src, style, type_, value)
-import Html.Events exposing (on, onClick, onInput)
+import Html.Events exposing (on, onClick, onInput, targetValue)
 import Html.Lazy
 import Json.Decode as Json
 import Process
@@ -656,7 +656,7 @@ monitorOutput output =
         , select
             [ class "select"
             , value (Maybe.withDefault "" (Maybe.map .id (currentModeOf output)))
-            , on "change" (Json.map (SetDisplayMode output.name) Json.string)
+            , on "change" (Json.map (SetDisplayMode output.name) targetValue)
             ]
             (List.map (resolutionOption output) (resolutionModes output))
         , div [ class "row label" ] [ text "Scale" ]
@@ -953,7 +953,7 @@ stringSelect current items toMsg =
     select
         [ class "select"
         , value current
-        , on "change" (Json.map toMsg Json.string)
+        , on "change" (Json.map toMsg targetValue)
         ]
         (List.map
             (\item ->
@@ -968,7 +968,7 @@ namedSelect current items toMsg =
     select
         [ class "select"
         , value current
-        , on "change" (Json.map toMsg Json.string)
+        , on "change" (Json.map toMsg targetValue)
         ]
         (List.map
             (\item ->
@@ -1024,7 +1024,7 @@ nightLightCard night =
             , Html.Attributes.step "100"
             , value (String.fromInt night.temperature)
             , class "slider"
-            , on "change" (Json.map (LiveNightLight night.enabled) Json.string)
+            , on "change" (Json.map (LiveNightLight night.enabled) targetValue)
             ]
             []
         , div [ class "muted small" ] [ text "Applies through KWin Night Color." ]
