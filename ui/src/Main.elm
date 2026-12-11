@@ -353,18 +353,24 @@ subscriptions _ =
 
 keyDecoder : Json.Decoder Msg
 keyDecoder =
-    Json.field "key" Json.string
+    Json.map2 Tuple.pair
+        (Json.field "key" Json.string)
+        (Json.field "ctrlKey" Json.bool)
         |> Json.map
-            (\key ->
-                case key of
-                    "d" ->
-                        GoToPage Appearance
+            (\( key, ctrl ) ->
+                if not ctrl then
+                    NoOp
 
-                    "o" ->
-                        GoToPage Overview
+                else
+                    case key of
+                        "d" ->
+                            GoToPage Appearance
 
-                    _ ->
-                        NoOp
+                        "o" ->
+                            GoToPage Overview
+
+                        _ ->
+                            NoOp
             )
 
 

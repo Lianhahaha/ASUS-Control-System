@@ -60,8 +60,8 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
 - **Capability-driven UI** — probe the machine at startup and render only what
   actually works.
 - **Quick tabs** — switch between **Overview** and **Display & Appearance**;
-  press `o` or `d` as a shortcut. Section links jump to Lighting, Battery,
-  GPU Mode, and Profiles.
+  press `Ctrl+O` or `Ctrl+D` as a shortcut. Section links jump to Lighting,
+  Battery, GPU Mode, and Profiles.
 - **Live slider path** — brightness and RGB writes reuse a cached D-Bus
   connection and metadata, so a drag is one round trip per input event instead
   of reconnecting and re-discovering the display every time.
