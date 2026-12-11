@@ -19,6 +19,8 @@
 # Tooling
 node_modules/
 .bun/
+__pycache__/
+*.pyc
 .env
 .env.*
 !.env.example

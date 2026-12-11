@@ -295,8 +295,8 @@ Legend: **OK** reviewed/no issue, **FIXED** changed in this audit,
 - `muted` — OK.
 - `chips` — OK.
 - `controlBlock` — OK.
-- `chip` — OK.
-- `badge` — **DEAD**.
+- `chip` — removed (was dead).
+- `badge` — removed (was dead).
 - `availabilityClass` — OK.
 - `colourSwatch` — OK.
 - `rgbString` — OK.
@@ -331,9 +331,9 @@ Legend: **OK** reviewed/no issue, **FIXED** changed in this audit,
 - `hexOf` — OK.
 - `hexByte` — OK.
 - `hexDigit` — OK.
-- `hexToRgb` — **DEAD**.
-- `hexPair` — **DEAD**.
-- `hexValue` — **DEAD**.
+- `hexToRgb` — removed (was dead).
+- `hexPair` — removed (was dead).
+- `hexValue` — removed (was dead).
 
 #### `ui/src/Types.elm`
 - All type aliases — OK; fields align with Rust and bridge decoration.
@@ -387,7 +387,7 @@ Legend: **OK** reviewed/no issue, **FIXED** changed in this audit,
 - `assetUrl` — OK.
 - `decorate` — OK.
 - `snapshot` — OK.
-- `fromElm.subscribe` handler — OK; **OPEN** no reconciliation after live errors.
+- `fromElm.subscribe` handler — **FIXED** reconciles with a snapshot before reporting live errors.
 - `state-changed` listener — **DEAD** backend never emits it; harmless.
 
 ### Scripts / config
