@@ -25,6 +25,8 @@
     }
   }
 
+  let lastMutationAt = 0;
+
   function decorate(data) {
     if (!data || !data.appearance) return data;
     const appearance = data.appearance;
@@ -46,6 +48,12 @@
   app.ports.fromElm.subscribe(async function (message) {
     try {
       if (!message || !message.kind) return;
+
+      if (message.kind !== "getSnapshot" && message.kind !== "getLiveState") {
+        // Keep the 3s poll from overwriting an optimistic update or an
+        // in-progress slider drag with a slightly older daemon snapshot.
+        lastMutationAt = Date.now();
+      }
 
       switch (message.kind) {
         case "getSnapshot":
@@ -207,6 +215,8 @@
   let livePollBusy = false;
   async function pollLiveState() {
     if (livePollBusy) return;
+    if (document.visibilityState === "hidden") return;
+    if (Date.now() - lastMutationAt < 2000) return;
     livePollBusy = true;
     try {
       const data = await tauri.core.invoke("get_live_state");
@@ -217,6 +227,9 @@
     livePollBusy = false;
   }
 
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") pollLiveState();
+  });
   setInterval(pollLiveState, 3000);
   pollLiveState();
 })();
