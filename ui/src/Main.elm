@@ -21,6 +21,7 @@ type alias Model =
     , error : Maybe String
     , colourTarget : ColourTarget
     , page : Page
+    , swipeStart : Maybe Float
     }
 
 
@@ -65,6 +66,10 @@ type Msg
     | LiveColour ColourTarget Int String
     | LiveBrightness Int
     | LiveNightLight Bool String
+    | SwipeStart Float
+    | SwipeEnd Float
+    | SwipeCancel
+    | CycleEffect Int
     | NoOp
 
 
@@ -75,6 +80,7 @@ init _ =
       , error = Nothing
       , colourTarget = Primary
       , page = Overview
+      , swipeStart = Nothing
       }
     , Api.requestSnapshot
     )
@@ -264,6 +270,45 @@ update msg model =
             ( updateNightLight enabled temperature model
             , Api.setNightLightLive enabled temperature
             )
+
+        SwipeStart x ->
+            ( { model | swipeStart = Just x }, Cmd.none )
+
+        SwipeEnd x ->
+            case model.swipeStart of
+                Just start ->
+                    let
+                        delta =
+                            x - start
+
+                        direction =
+                            if delta < -40 then
+                                1
+
+                            else if delta > 40 then
+                                -1
+
+                            else
+                                0
+                    in
+                    if direction == 0 then
+                        ( { model | swipeStart = Nothing }, Cmd.none )
+
+                    else
+                        let
+                            ( updated, command ) =
+                                cycleEffect direction model
+                        in
+                        ( { updated | swipeStart = Nothing }, command )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        SwipeCancel ->
+            ( { model | swipeStart = Nothing }, Cmd.none )
+
+        CycleEffect direction ->
+            cycleEffect direction model
 
         NoOp ->
             ( model, Cmd.none )
@@ -1058,7 +1103,7 @@ keyboardCard model maybeAsus =
                         , text ("  " ++ aura.speed ++ " · " ++ aura.direction)
                         ]
                     ]
-                , div [ class "keyboard-visual", style "color" (rgbString aura.colour1) ] []
+                , keyboardScene aura
                 , div [ class "row label" ] [ text "Effect presets" ]
                 , chips (List.map (auraModeButton base aura.mode) aura.modes)
                 , div [ class "row label" ] [ text "Colour calibration" ]
@@ -1095,6 +1140,98 @@ keyboardCard model maybeAsus =
                     ]
                 ]
         )
+
+
+keyboardScene : AuraState -> Html Msg
+keyboardScene aura =
+    div
+        [ class "keyboard-scene"
+        , style "color" (rgbString aura.colour1)
+        , on "pointerdown" (Json.map SwipeStart (Json.field "clientX" Json.float))
+        , on "pointerup" (Json.map SwipeEnd (Json.field "clientX" Json.float))
+        , on "pointercancel" (Json.succeed SwipeCancel)
+        ]
+        [ button
+            [ class "keyboard-arrow left"
+            , onClick (CycleEffect -1)
+            , Html.Attributes.title "Previous effect"
+            ]
+            [ text "‹" ]
+        , div [ class "keyboard-3d" ]
+            (List.map keyboardRow keyboardLayout)
+        , button
+            [ class "keyboard-arrow right"
+            , onClick (CycleEffect 1)
+            , Html.Attributes.title "Next effect"
+            ]
+            [ text "›" ]
+        , div [ class "keyboard-hint" ]
+            [ text "Swipe or use ‹ › to change effect" ]
+        ]
+
+
+keyboardLayout : List (List Float)
+keyboardLayout =
+    [ [ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 ]
+    , [ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2 ]
+    , [ 1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5 ]
+    , [ 1.8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.2 ]
+    , [ 2.4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.6 ]
+    , [ 1.3, 1.3, 1.3, 6, 1.3, 1.3, 1, 1, 1, 1 ]
+    ]
+
+
+keyboardRow : List Float -> Html Msg
+keyboardRow keys =
+    div [ class "keyboard-row" ]
+        (List.map
+            (\width ->
+                div
+                    [ class "key"
+                    , style "flex-grow" (String.fromFloat width)
+                    ]
+                    []
+            )
+            keys
+        )
+
+
+cycleEffect : Int -> Model -> ( Model, Cmd Msg )
+cycleEffect direction model =
+    case currentAura model of
+        Just aura ->
+            case aura.modes of
+                [] ->
+                    ( model, Cmd.none )
+
+                modes ->
+                    let
+                        currentIndex =
+                            modes
+                                |> List.indexedMap Tuple.pair
+                                |> List.filter (\( _, mode ) -> mode.id == aura.mode)
+                                |> List.head
+                                |> Maybe.map Tuple.first
+                                |> Maybe.withDefault 0
+
+                        nextIndex =
+                            modBy (List.length modes) (currentIndex + direction)
+
+                        nextMode =
+                            List.drop nextIndex modes
+                                |> List.head
+                                |> Maybe.withDefault { id = aura.mode, label = aura.modeLabel }
+
+                        base =
+                            auraRequest aura
+
+                        request =
+                            { base | mode = nextMode.id }
+                    in
+                    ( updateAura request model, Api.setAuraLive request )
+
+        Nothing ->
+            ( model, Cmd.none )
 
 
 batteryCard : Maybe BatteryState -> Html Msg
