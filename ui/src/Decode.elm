@@ -1,7 +1,7 @@
 module Decode exposing (snapshot)
 
 import Json.Decode as D exposing (Decoder)
-import Json.Decode.Pipeline exposing (required)
+import Json.Decode.Pipeline exposing (optional, required)
 import Types exposing (..)
 
 
@@ -128,9 +128,9 @@ appearanceState =
     D.succeed AppearanceState
         |> required "wallpapers" (D.list wallpaperItem)
         |> required "current_wallpaper" (D.nullable D.string)
-        |> required "current_wallpaper_url" (D.nullable D.string)
+        |> optional "current_wallpaper_url" (D.nullable D.string) Nothing
         |> required "lock_wallpaper" (D.nullable D.string)
-        |> required "lock_wallpaper_url" (D.nullable D.string)
+        |> optional "lock_wallpaper_url" (D.nullable D.string) Nothing
         |> required "lookandfeel" (D.list namedId)
         |> required "current_lookandfeel" D.string
         |> required "color_schemes" (D.list D.string)
@@ -150,7 +150,11 @@ wallpaperItem =
     D.map3 WallpaperItem
         (D.field "name" D.string)
         (D.field "path" D.string)
-        (D.field "preview_url" (D.nullable D.string))
+        (D.oneOf
+            [ D.field "preview_url" (D.nullable D.string)
+            , D.succeed Nothing
+            ]
+        )
 
 
 namedId : Decoder NamedId
