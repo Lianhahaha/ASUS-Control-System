@@ -7,6 +7,7 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
+            commands::get_live_state,
             commands::set_aura,
             commands::set_aura_live,
             commands::set_brightness_live,
@@ -15,6 +16,9 @@ pub fn run() {
             commands::set_profile_live,
             commands::set_charge_limit,
             commands::set_charge_limit_live,
+            commands::set_profile_on_ac,
+            commands::set_profile_on_battery,
+            commands::apply_preset,
             commands::set_wallpaper,
             commands::pick_wallpaper,
             commands::set_lock_wallpaper,

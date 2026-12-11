@@ -1,6 +1,6 @@
 use crate::error::AppError;
 use crate::model::{
-    AuraRequest, Capabilities, DisplayModeRequest, DisplayScaleRequest, DisplayState,
+    AuraRequest, Capabilities, DisplayModeRequest, DisplayScaleRequest, DisplayState, LiveState,
     NightLightRequest, Snapshot,
 };
 use crate::providers::{appearance, asus, display, system};
@@ -46,6 +46,7 @@ pub async fn get_snapshot() -> Result<Snapshot, AppError> {
     }
 
     let battery = system::read_battery();
+    let health = system::read_health();
     let power_profiles_daemon = system::ppd_active();
     if power_profiles_daemon {
         warnings.push(
@@ -72,7 +73,30 @@ pub async fn get_snapshot() -> Result<Snapshot, AppError> {
         display: display_state,
         appearance: appearance_state,
         battery,
+        health,
         capabilities,
+    })
+}
+
+#[tauri::command]
+pub async fn get_live_state() -> Result<LiveState, AppError> {
+    let asus_state = asus::read().await.ok();
+    let display_state = match blocking(display::read).await {
+        Ok(state) => state,
+        Err(error) => DisplayState {
+            outputs: Vec::new(),
+            brightness: None,
+            error: Some(error.to_string()),
+        },
+    };
+    let battery = system::read_battery();
+    let health = system::read_health();
+
+    Ok(LiveState {
+        asus: asus_state,
+        display: display_state,
+        battery,
+        health,
     })
 }
 
@@ -111,6 +135,121 @@ pub async fn set_charge_limit(percent: u8) -> Result<Snapshot, AppError> {
 #[tauri::command]
 pub async fn set_charge_limit_live(percent: u8) -> Result<(), AppError> {
     asus::set_charge_limit(percent).await
+}
+
+#[tauri::command]
+pub async fn set_profile_on_ac(profile: u32) -> Result<(), AppError> {
+    asus::set_profile_on_ac(profile).await
+}
+
+#[tauri::command]
+pub async fn set_profile_on_battery(profile: u32) -> Result<(), AppError> {
+    asus::set_profile_on_battery(profile).await
+}
+
+#[tauri::command]
+pub async fn apply_preset(name: String) -> Result<Snapshot, AppError> {
+    let before = get_snapshot().await?;
+    let asus_state = before
+        .asus
+        .as_ref()
+        .ok_or_else(|| AppError::new("asusd is not available"))?;
+
+    let (profile_label, charge_limit, brightness, highest_refresh) = match name.as_str() {
+        "gaming" => ("Performance", 100, 2, true),
+        "battery" => ("Quiet", 80, 0, false),
+        "silent" => ("Quiet", 80, 0, false),
+        _ => return Err(AppError::new("unknown preset")),
+    };
+
+    let mut warnings = Vec::new();
+
+    if let Some(choice) = asus_state
+        .profiles
+        .choices
+        .iter()
+        .find(|choice| choice.label == profile_label)
+    {
+        if asus_state.profiles.current != choice.value {
+            if let Err(error) = asus::set_profile(choice.value).await {
+                warnings.push(format!("profile: {error}"));
+            }
+        }
+    } else {
+        warnings.push(format!("profile '{profile_label}' is not offered"));
+    }
+
+    if asus_state.charge_threshold != Some(charge_limit) {
+        if let Err(error) = asus::set_charge_limit(charge_limit).await {
+            warnings.push(format!("charge limit: {error}"));
+        }
+    }
+
+    if let Some(aura) = &asus_state.aura {
+        if aura.brightness != brightness {
+            let request = AuraRequest {
+                mode: aura.mode,
+                colour1: aura.colour1,
+                colour2: aura.colour2,
+                speed: aura.speed.clone(),
+                direction: aura.direction.clone(),
+                brightness,
+            };
+            if let Err(error) = asus::set_aura(request).await {
+                warnings.push(format!("keyboard RGB: {error}"));
+            }
+        }
+    }
+
+    if let Some(output) = before.display.outputs.first() {
+        if let Some(current) = output
+            .modes
+            .iter()
+            .find(|mode| mode.name == output.current_mode)
+        {
+            let candidates: Vec<&crate::model::DisplayMode> = output
+                .modes
+                .iter()
+                .filter(|mode| mode.width == current.width && mode.height == current.height)
+                .collect();
+            let target = if highest_refresh {
+                candidates.into_iter().max_by(|left, right| {
+                    left.refresh
+                        .partial_cmp(&right.refresh)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+            } else {
+                candidates.into_iter().min_by(|left, right| {
+                    (left.refresh - 60.0)
+                        .abs()
+                        .partial_cmp(&(right.refresh - 60.0).abs())
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+            };
+
+            if let Some(target) = target {
+                if target.name != output.current_mode {
+                    let output_name = output.name.clone();
+                    let mode_id = target.id.clone();
+                    if let Err(error) =
+                        blocking(move || display::set_mode(&output_name, &mode_id)).await
+                    {
+                        warnings.push(format!("display refresh: {error}"));
+                    }
+                }
+            } else {
+                warnings.push("no alternate display mode for preset".to_string());
+            }
+        }
+    } else {
+        warnings.push("no display output for preset".to_string());
+    }
+
+    let mut after = get_snapshot().await?;
+    if !warnings.is_empty() {
+        after.capabilities.warnings.extend(warnings);
+    }
+    Ok(after)
 }
 
 #[tauri::command]
@@ -274,6 +413,71 @@ mod tests {
             tauri::async_runtime::block_on(super::set_brightness(brightness))
                 .expect("brightness no-op");
         }
+    }
+
+    #[test]
+    #[ignore = "requires the target hardware"]
+    fn live_state_reads() {
+        let state = tauri::async_runtime::block_on(super::get_live_state()).expect("live state");
+        assert!(!state.display.outputs.is_empty());
+        assert!(state.health.cpu_temp.is_some() || state.health.gpu_temp.is_some());
+    }
+
+    #[test]
+    #[ignore = "applies and restores a full preset; run explicitly on the target machine"]
+    fn preset_round_trip() {
+        let before = tauri::async_runtime::block_on(super::get_snapshot()).expect("snapshot");
+        let asus_before = before.asus.clone().expect("asusd");
+        let aura_before = asus_before.aura.clone().expect("aura");
+        let output = before.display.outputs.first().expect("display").clone();
+        let mode_before = output
+            .modes
+            .iter()
+            .find(|mode| mode.name == output.current_mode)
+            .expect("current display mode")
+            .clone();
+
+        let result = tauri::async_runtime::block_on(super::apply_preset("battery".to_string()))
+            .and_then(|snapshot| {
+                let asus = snapshot.asus.as_ref().expect("asusd");
+                let profile_ok = asus.profiles.current_label == "Quiet";
+                let charge_ok = asus.charge_threshold == Some(80);
+                let brightness_ok = asus.aura.as_ref().map(|aura| aura.brightness) == Some(0);
+                let refresh_ok = snapshot
+                    .display
+                    .outputs
+                    .first()
+                    .map(|output| output.current_mode.contains("@60"))
+                    .unwrap_or(false);
+                if profile_ok && charge_ok && brightness_ok && refresh_ok {
+                    Ok(())
+                } else {
+                    Err(crate::error::AppError::new(format!(
+                        "preset mismatch: profile={profile_ok} charge={charge_ok} brightness={brightness_ok} refresh={refresh_ok}"
+                    )))
+                }
+            });
+
+        let _ = tauri::async_runtime::block_on(super::set_profile(asus_before.profiles.current));
+        let _ = tauri::async_runtime::block_on(super::set_charge_limit(
+            asus_before.charge_threshold.unwrap_or(100),
+        ));
+        let _ = tauri::async_runtime::block_on(super::set_aura(super::AuraRequest {
+            mode: aura_before.mode,
+            colour1: aura_before.colour1,
+            colour2: aura_before.colour2,
+            speed: aura_before.speed,
+            direction: aura_before.direction,
+            brightness: aura_before.brightness,
+        }));
+        let _ = tauri::async_runtime::block_on(super::set_display_mode(
+            crate::model::DisplayModeRequest {
+                output: output.name,
+                mode_id: mode_before.id,
+            },
+        ));
+
+        result.expect("battery preset round trip");
     }
 
     #[test]

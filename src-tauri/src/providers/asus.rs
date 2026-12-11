@@ -38,8 +38,16 @@ trait Platform {
     fn platform_profile_on_ac(&self) -> zbus::Result<u32>;
 
     #[zbus(property)]
+    #[zbus(name = "PlatformProfileOnAc")]
+    fn set_platform_profile_on_ac(&self, value: u32) -> zbus::Result<()>;
+
+    #[zbus(property)]
     #[zbus(name = "PlatformProfileOnBattery")]
     fn platform_profile_on_battery(&self) -> zbus::Result<u32>;
+
+    #[zbus(property)]
+    #[zbus(name = "PlatformProfileOnBattery")]
+    fn set_platform_profile_on_battery(&self, value: u32) -> zbus::Result<()>;
 
     #[zbus(property)]
     #[zbus(name = "ChargeControlEndThreshold")]
@@ -200,6 +208,31 @@ pub async fn set_profile(value: u32) -> Result<(), AppError> {
         )));
     }
     platform.set_platform_profile(value).await?;
+    Ok(())
+}
+
+pub async fn set_profile_on_ac(value: u32) -> Result<(), AppError> {
+    set_profile_preference(value, true).await
+}
+
+pub async fn set_profile_on_battery(value: u32) -> Result<(), AppError> {
+    set_profile_preference(value, false).await
+}
+
+async fn set_profile_preference(value: u32, on_ac: bool) -> Result<(), AppError> {
+    let connection = crate::providers::dbus::system().await?;
+    let platform = PlatformProxy::new(connection).await?;
+    let choices = platform.platform_profile_choices().await?;
+    if !choices.contains(&value) {
+        return Err(AppError::new(format!(
+            "ASUS profile {value} is not offered by asusd"
+        )));
+    }
+    if on_ac {
+        platform.set_platform_profile_on_ac(value).await?;
+    } else {
+        platform.set_platform_profile_on_battery(value).await?;
+    }
     Ok(())
 }
 

@@ -7,7 +7,24 @@ pub struct Snapshot {
     pub display: DisplayState,
     pub appearance: AppearanceState,
     pub battery: Option<BatteryState>,
+    pub health: SystemHealth,
     pub capabilities: Capabilities,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SystemHealth {
+    pub cpu_temp: Option<f32>,
+    pub gpu_temp: Option<f32>,
+    pub fan_rpm: Option<u32>,
+    pub power_watts: Option<f32>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LiveState {
+    pub asus: Option<AsusState>,
+    pub display: DisplayState,
+    pub battery: Option<BatteryState>,
+    pub health: SystemHealth,
 }
 
 #[derive(Debug, Clone, Serialize)]

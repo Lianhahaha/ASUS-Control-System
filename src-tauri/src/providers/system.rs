@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use crate::model::{BatteryState, SystemInfo};
+use crate::model::{BatteryState, SystemHealth, SystemInfo};
 
 pub fn read_system_info() -> SystemInfo {
     SystemInfo {
@@ -49,6 +49,50 @@ pub fn read_battery() -> Option<BatteryState> {
         cycles,
         health,
     })
+}
+
+pub fn read_health() -> SystemHealth {
+    let cpu_temp = hwmon_path("k10temp")
+        .and_then(|path| read_f64(path.join("temp1_input")))
+        .map(|value| (value / 1000.0) as f32);
+    let gpu_temp = hwmon_path("amdgpu")
+        .and_then(|path| read_f64(path.join("temp1_input")))
+        .map(|value| (value / 1000.0) as f32);
+    let fan_rpm = hwmon_path("asus").and_then(|path| read_u32(path.join("fan1_input")));
+
+    SystemHealth {
+        cpu_temp,
+        gpu_temp,
+        fan_rpm,
+        power_watts: battery_power(),
+    }
+}
+
+fn hwmon_path(name: &str) -> Option<std::path::PathBuf> {
+    let entries = fs::read_dir("/sys/class/hwmon").ok()?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if read_trim(path.join("name")).as_deref() == Some(name) {
+            return Some(path);
+        }
+    }
+    None
+}
+
+fn battery_power() -> Option<f32> {
+    let path = fs::read_dir("/sys/class/power_supply")
+        .ok()?
+        .filter_map(Result::ok)
+        .find(|entry| entry.file_name().to_string_lossy().starts_with("BAT"))?
+        .path();
+
+    if let Some(power) = read_f64(path.join("power_now")) {
+        return Some((power / 1_000_000.0) as f32);
+    }
+
+    let current = read_f64(path.join("current_now"))?;
+    let voltage = read_f64(path.join("voltage_now"))?;
+    Some((current * voltage / 1_000_000_000_000.0) as f32)
 }
 
 pub fn ppd_active() -> bool {
