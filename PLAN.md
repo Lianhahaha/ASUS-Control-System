@@ -407,7 +407,9 @@ Tauri 2 shell
   battery matrix, service grid, and a 3D swipeable RGB keyboard that follows
   the active colour and cycles effects.
 - [x] Cached D-Bus live-slider path and lazy card rendering.
-- [ ] Presets (Gaming / Battery / Silent), tray, single instance.
+- [x] Presets (Gaming / Battery / Silent) and AC/battery profile automation.
+- [x] Live health/state polling every few seconds.
+- [ ] Tray and single instance.
 - [ ] Error/empty/loading states, light/dark support.
 - [ ] Arch packaging: PKGBUILD.
 - **Exit:** installable package launches from the app menu.
@@ -428,8 +430,9 @@ Tauri 2 shell
   URL conversion; an ignored live round-trip re-applies the current themes,
   swaps and restores wallpaper, and re-applies the current display mode/scale.
 - **Live path:** ignored round-trips for RGB colour/effect writes, brightness,
-  display refresh, night light, profile, and charge limit verify the real
-  daemon and restore the original state.
+  display refresh, night light, profile, charge limit, profile preferences,
+  and a full Battery preset verify the real daemon and restore the original
+  state. `get_live_state` is covered by a live read test.
 - **UI:** visual checks on the target; synthetic mouse drags are unreliable
   for WebKit range inputs, so a final manual drag check is part of QA.
 - **Integration (ignored by default, run on target):** snapshot probe against
