@@ -324,6 +324,98 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "switches the display refresh rate briefly; run explicitly on the target machine"]
+    fn display_refresh_round_trip() {
+        let before = tauri::async_runtime::block_on(super::get_snapshot()).expect("snapshot");
+        let output = before.display.outputs.first().expect("display output");
+        let current = output
+            .modes
+            .iter()
+            .find(|mode| mode.name == output.current_mode)
+            .expect("current mode");
+        let target = output
+            .modes
+            .iter()
+            .find(|mode| {
+                mode.width == current.width
+                    && mode.height == current.height
+                    && (mode.refresh - current.refresh).abs() > 5.0
+            })
+            .expect("alternate refresh rate");
+
+        let result = tauri::async_runtime::block_on(super::set_display_mode(
+            crate::model::DisplayModeRequest {
+                output: output.name.clone(),
+                mode_id: target.id.clone(),
+            },
+        ))
+        .and_then(|snapshot| {
+            let after = snapshot
+                .display
+                .outputs
+                .first()
+                .expect("display output after")
+                .current_mode
+                .clone();
+            if after == target.name {
+                Ok(())
+            } else {
+                Err(crate::error::AppError::new(format!(
+                    "expected refresh mode {}, got {after}",
+                    target.name
+                )))
+            }
+        });
+
+        tauri::async_runtime::block_on(super::set_display_mode(crate::model::DisplayModeRequest {
+            output: output.name.clone(),
+            mode_id: current.id.clone(),
+        }))
+        .expect("restore display refresh");
+        result.expect("display refresh round trip");
+    }
+
+    #[test]
+    #[ignore = "changes night-light state briefly; run explicitly on the target machine"]
+    fn night_light_round_trip() {
+        let before = tauri::async_runtime::block_on(super::get_snapshot())
+            .expect("snapshot")
+            .appearance
+            .night_light;
+        let target_enabled = !before.enabled;
+        let target_temperature = if before.temperature == 5000 {
+            4500
+        } else {
+            5000
+        };
+
+        let result = tauri::async_runtime::block_on(super::set_night_light(
+            crate::model::NightLightRequest {
+                enabled: target_enabled,
+                temperature: target_temperature,
+            },
+        ))
+        .and_then(|snapshot| {
+            let after = snapshot.appearance.night_light;
+            if after.enabled == target_enabled && after.temperature == target_temperature {
+                Ok(())
+            } else {
+                Err(crate::error::AppError::new(format!(
+                    "expected night light {target_enabled}/{target_temperature}, got {}/{}",
+                    after.enabled, after.temperature
+                )))
+            }
+        });
+
+        tauri::async_runtime::block_on(super::set_night_light(crate::model::NightLightRequest {
+            enabled: before.enabled,
+            temperature: before.temperature,
+        }))
+        .expect("restore night light");
+        result.expect("night light round trip");
+    }
+
+    #[test]
     #[ignore = "changes keyboard RGB; run explicitly on the target machine"]
     fn aura_effect_live_round_trip() {
         let before = tauri::async_runtime::block_on(super::get_snapshot())
