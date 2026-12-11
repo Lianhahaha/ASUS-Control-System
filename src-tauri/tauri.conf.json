@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "identifier": "io.github.lianhahaha.asus-control-system",
   "build": {
-    "frontendDist": "../ui"
+    "frontendDist": "../ui",
+    "beforeDevCommand": "bash \"$(git rev-parse --show-toplevel)/scripts/build-ui.sh\"",
+    "beforeBuildCommand": "bash \"$(git rev-parse --show-toplevel)/scripts/build-ui.sh\""
   },
   "app": {
     "withGlobalTauri": true,
