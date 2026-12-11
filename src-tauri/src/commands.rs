@@ -5,6 +5,16 @@ use crate::model::{
 };
 use crate::providers::{appearance, asus, display, system};
 
+async fn blocking<T, F>(work: F) -> Result<T, AppError>
+where
+    F: FnOnce() -> Result<T, AppError> + Send + 'static,
+    T: Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|error| AppError::new(error.to_string()))?
+}
+
 #[tauri::command]
 pub async fn get_snapshot() -> Result<Snapshot, AppError> {
     let system_info = system::read_system_info();
@@ -18,7 +28,7 @@ pub async fn get_snapshot() -> Result<Snapshot, AppError> {
         }
     };
 
-    let display_state = match display::read() {
+    let display_state = match blocking(display::read).await {
         Ok(state) => state,
         Err(error) => {
             warnings.push(format!("display probe failed: {error}"));
@@ -30,7 +40,7 @@ pub async fn get_snapshot() -> Result<Snapshot, AppError> {
         }
     };
 
-    let appearance_state = appearance::read();
+    let appearance_state = blocking(|| Ok::<_, AppError>(appearance::read())).await?;
     if let Some(error) = &appearance_state.error {
         warnings.push(format!("appearance probe failed: {error}"));
     }
@@ -78,7 +88,7 @@ pub async fn set_brightness_live(percent: u32) -> Result<(), AppError> {
 
 #[tauri::command]
 pub async fn set_night_light_live(request: NightLightRequest) -> Result<(), AppError> {
-    appearance::set_night_light(request.enabled, request.temperature)
+    blocking(move || appearance::set_night_light(request.enabled, request.temperature)).await
 }
 
 #[tauri::command]
@@ -105,74 +115,72 @@ pub async fn set_charge_limit_live(percent: u8) -> Result<(), AppError> {
 
 #[tauri::command]
 pub async fn set_wallpaper(path: String) -> Result<Snapshot, AppError> {
-    appearance::set_wallpaper(&path)?;
+    blocking(move || appearance::set_wallpaper(&path)).await?;
     get_snapshot().await
 }
 
 #[tauri::command]
 pub async fn pick_wallpaper() -> Result<Option<String>, AppError> {
-    tauri::async_runtime::spawn_blocking(appearance::pick_wallpaper)
-        .await
-        .map_err(|error| AppError::new(error.to_string()))?
+    blocking(appearance::pick_wallpaper).await
 }
 
 #[tauri::command]
 pub async fn set_lock_wallpaper(path: String) -> Result<Snapshot, AppError> {
-    appearance::set_lock_wallpaper(&path)?;
+    blocking(move || appearance::set_lock_wallpaper(&path)).await?;
     get_snapshot().await
 }
 
 #[tauri::command]
 pub async fn set_lookandfeel(id: String) -> Result<Snapshot, AppError> {
-    appearance::set_lookandfeel(&id)?;
+    blocking(move || appearance::set_lookandfeel(&id)).await?;
     get_snapshot().await
 }
 
 #[tauri::command]
 pub async fn set_color_scheme(name: String) -> Result<Snapshot, AppError> {
-    appearance::set_color_scheme(&name)?;
+    blocking(move || appearance::set_color_scheme(&name)).await?;
     get_snapshot().await
 }
 
 #[tauri::command]
 pub async fn set_desktop_theme(name: String) -> Result<Snapshot, AppError> {
-    appearance::set_desktop_theme(&name)?;
+    blocking(move || appearance::set_desktop_theme(&name)).await?;
     get_snapshot().await
 }
 
 #[tauri::command]
 pub async fn set_icon_theme(name: String) -> Result<Snapshot, AppError> {
-    appearance::set_icon_theme(&name)?;
+    blocking(move || appearance::set_icon_theme(&name)).await?;
     get_snapshot().await
 }
 
 #[tauri::command]
 pub async fn set_cursor_theme(name: String) -> Result<Snapshot, AppError> {
-    appearance::set_cursor_theme(&name)?;
+    blocking(move || appearance::set_cursor_theme(&name)).await?;
     get_snapshot().await
 }
 
 #[tauri::command]
 pub async fn set_night_light(request: NightLightRequest) -> Result<Snapshot, AppError> {
-    appearance::set_night_light(request.enabled, request.temperature)?;
+    blocking(move || appearance::set_night_light(request.enabled, request.temperature)).await?;
     get_snapshot().await
 }
 
 #[tauri::command]
 pub async fn set_display_mode(request: DisplayModeRequest) -> Result<Snapshot, AppError> {
-    display::set_mode(&request.output, &request.mode_id)?;
+    blocking(move || display::set_mode(&request.output, &request.mode_id)).await?;
     get_snapshot().await
 }
 
 #[tauri::command]
 pub async fn set_display_scale(request: DisplayScaleRequest) -> Result<Snapshot, AppError> {
-    display::set_scale(&request.output, request.scale)?;
+    blocking(move || display::set_scale(&request.output, request.scale)).await?;
     get_snapshot().await
 }
 
 #[tauri::command]
 pub async fn set_brightness(percent: u32) -> Result<Snapshot, AppError> {
-    display::set_brightness(percent)?;
+    blocking(move || display::set_brightness(percent)).await?;
     get_snapshot().await
 }
 
