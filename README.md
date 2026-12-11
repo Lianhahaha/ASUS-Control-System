@@ -46,7 +46,8 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
 ## Features
 
 - **Keyboard RGB** — effect, colours, speed, direction, and brightness, with
-  three horizontal R/G/B sliders and quick colour presets.
+  three horizontal R/G/B sliders, quick colour presets, and a **3D keyboard
+  preview**. Swipe the keyboard left/right or use the arrows to cycle effects.
 - **Display & Appearance** — refresh rate, resolution, scale, screen
   brightness, desktop wallpaper, lock-screen wallpaper, global theme, colour
   scheme, Plasma style, icons, cursors, and night light.

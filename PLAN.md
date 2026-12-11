@@ -404,7 +404,8 @@ Tauri 2 shell
 ### M4 — Polish & package
 - [x] Local user installer: binary, icon set, `.desktop`, KDE cache refresh.
 - [x] TUF-inspired gold shell: badge, rail navigation, segmented controls,
-  battery matrix, service grid, and RGB keyboard visual.
+  battery matrix, service grid, and a 3D swipeable RGB keyboard that follows
+  the active colour and cycles effects.
 - [x] Cached D-Bus live-slider path and lazy card rendering.
 - [ ] Presets (Gaming / Battery / Silent), tray, single instance.
 - [ ] Error/empty/loading states, light/dark support.
