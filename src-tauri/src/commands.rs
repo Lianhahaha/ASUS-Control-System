@@ -558,7 +558,9 @@ mod tests {
         let before = tauri::async_runtime::block_on(super::get_snapshot()).expect("snapshot");
         let asus_before = before.asus.clone().expect("asusd");
         let aura_before = asus_before.aura.clone().expect("aura");
-        let output = before.display.outputs.first().expect("display").clone();
+        let output = super::internal_output(&before.display.outputs)
+            .cloned()
+            .expect("display");
         let mode_before = output
             .modes
             .iter()
@@ -701,7 +703,9 @@ mod tests {
     #[ignore = "switches the display refresh rate briefly; run explicitly on the target machine"]
     fn display_refresh_round_trip() {
         let before = tauri::async_runtime::block_on(super::get_snapshot()).expect("snapshot");
-        let output = before.display.outputs.first().expect("display output");
+        let output = super::internal_output(&before.display.outputs)
+            .cloned()
+            .expect("display output");
         let current = output
             .modes
             .iter()
@@ -724,10 +728,7 @@ mod tests {
             },
         ))
         .and_then(|snapshot| {
-            let after = snapshot
-                .display
-                .outputs
-                .first()
+            let after = super::internal_output(&snapshot.display.outputs)
                 .expect("display output after")
                 .current_mode
                 .clone();
