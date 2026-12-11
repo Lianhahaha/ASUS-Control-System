@@ -147,20 +147,46 @@ pub async fn set_profile_on_battery(profile: u32) -> Result<(), AppError> {
     asus::set_profile_on_battery(profile).await
 }
 
+struct PresetConfig {
+    profile: &'static str,
+    charge_limit: Option<u8>,
+    aura_brightness: u32,
+    highest_refresh: bool,
+}
+
+fn preset_config(name: &str) -> Option<PresetConfig> {
+    Some(match name {
+        "gaming" => PresetConfig {
+            profile: "Performance",
+            charge_limit: None,
+            aura_brightness: 2,
+            highest_refresh: true,
+        },
+        "battery" => PresetConfig {
+            profile: "Quiet",
+            charge_limit: Some(80),
+            aura_brightness: 0,
+            highest_refresh: false,
+        },
+        "silent" => PresetConfig {
+            profile: "Quiet",
+            charge_limit: None,
+            aura_brightness: 0,
+            highest_refresh: false,
+        },
+        _ => return None,
+    })
+}
+
 #[tauri::command]
 pub async fn apply_preset(name: String) -> Result<Snapshot, AppError> {
+    let preset =
+        preset_config(&name).ok_or_else(|| AppError::new(format!("unknown preset '{name}'")))?;
     let before = get_snapshot().await?;
     let asus_state = before
         .asus
         .as_ref()
         .ok_or_else(|| AppError::new("asusd is not available"))?;
-
-    let (profile_label, charge_limit, brightness, highest_refresh) = match name.as_str() {
-        "gaming" => ("Performance", 100, 2, true),
-        "battery" => ("Quiet", 80, 0, false),
-        "silent" => ("Quiet", 80, 0, false),
-        _ => return Err(AppError::new("unknown preset")),
-    };
 
     let mut warnings = Vec::new();
 
@@ -168,7 +194,7 @@ pub async fn apply_preset(name: String) -> Result<Snapshot, AppError> {
         .profiles
         .choices
         .iter()
-        .find(|choice| choice.label == profile_label)
+        .find(|choice| choice.label == preset.profile)
     {
         if asus_state.profiles.current != choice.value {
             if let Err(error) = asus::set_profile(choice.value).await {
@@ -176,24 +202,26 @@ pub async fn apply_preset(name: String) -> Result<Snapshot, AppError> {
             }
         }
     } else {
-        warnings.push(format!("profile '{profile_label}' is not offered"));
+        warnings.push(format!("profile '{}' is not offered", preset.profile));
     }
 
-    if asus_state.charge_threshold != Some(charge_limit) {
-        if let Err(error) = asus::set_charge_limit(charge_limit).await {
-            warnings.push(format!("charge limit: {error}"));
+    if let Some(limit) = preset.charge_limit {
+        if asus_state.charge_threshold != Some(limit) {
+            if let Err(error) = asus::set_charge_limit(limit).await {
+                warnings.push(format!("charge limit: {error}"));
+            }
         }
     }
 
     if let Some(aura) = &asus_state.aura {
-        if aura.brightness != brightness {
+        if aura.brightness != preset.aura_brightness {
             let request = AuraRequest {
                 mode: aura.mode,
                 colour1: aura.colour1,
                 colour2: aura.colour2,
                 speed: aura.speed.clone(),
                 direction: aura.direction.clone(),
-                brightness,
+                brightness: preset.aura_brightness,
             };
             if let Err(error) = asus::set_aura(request).await {
                 warnings.push(format!("keyboard RGB: {error}"));
@@ -201,7 +229,7 @@ pub async fn apply_preset(name: String) -> Result<Snapshot, AppError> {
         }
     }
 
-    if let Some(output) = before.display.outputs.first() {
+    if let Some(output) = internal_output(&before.display.outputs) {
         if let Some(current) = output
             .modes
             .iter()
@@ -212,7 +240,7 @@ pub async fn apply_preset(name: String) -> Result<Snapshot, AppError> {
                 .iter()
                 .filter(|mode| mode.width == current.width && mode.height == current.height)
                 .collect();
-            let target = if highest_refresh {
+            let target = if preset.highest_refresh {
                 candidates.into_iter().max_by(|left, right| {
                     left.refresh
                         .partial_cmp(&right.refresh)
@@ -250,6 +278,22 @@ pub async fn apply_preset(name: String) -> Result<Snapshot, AppError> {
         after.capabilities.warnings.extend(warnings);
     }
     Ok(after)
+}
+
+fn internal_output(
+    outputs: &[crate::model::DisplayOutput],
+) -> Option<&crate::model::DisplayOutput> {
+    outputs
+        .iter()
+        .find(|output| {
+            output.connected && (output.name.starts_with("eDP") || output.name.starts_with("LVDS"))
+        })
+        .or_else(|| {
+            outputs
+                .iter()
+                .find(|output| output.connected && output.enabled)
+        })
+        .or_else(|| outputs.first())
 }
 
 #[tauri::command]
@@ -331,6 +375,91 @@ pub async fn set_aura(request: AuraRequest) -> Result<Snapshot, AppError> {
 
 #[cfg(test)]
 mod tests {
+    use crate::model::{DisplayMode, DisplayOutput, DisplayState, LiveState, SystemHealth};
+
+    fn fake_output(name: &str, connected: bool) -> DisplayOutput {
+        DisplayOutput {
+            name: name.to_string(),
+            enabled: connected,
+            connected,
+            current_mode: "1920x1080@144".to_string(),
+            scale: 1.0,
+            rotation: 0,
+            modes: vec![DisplayMode {
+                id: "mode".to_string(),
+                name: "1920x1080@144".to_string(),
+                width: 1920,
+                height: 1080,
+                refresh: 144.0,
+            }],
+        }
+    }
+
+    #[test]
+    fn internal_output_prefers_the_laptop_panel() {
+        let outputs = vec![
+            fake_output("DP-1", true),
+            fake_output("eDP-1", true),
+            fake_output("HDMI-A-1", false),
+        ];
+        assert_eq!(
+            super::internal_output(&outputs).map(|output| output.name.as_str()),
+            Some("eDP-1")
+        );
+
+        let external_only = vec![fake_output("DP-1", true)];
+        assert_eq!(
+            super::internal_output(&external_only).map(|output| output.name.as_str()),
+            Some("DP-1")
+        );
+    }
+
+    #[test]
+    fn preset_config_is_explicit_about_side_effects() {
+        let gaming = super::preset_config("gaming").expect("gaming");
+        assert_eq!(gaming.profile, "Performance");
+        assert_eq!(gaming.charge_limit, None);
+        assert_eq!(gaming.aura_brightness, 2);
+        assert!(gaming.highest_refresh);
+
+        let battery = super::preset_config("battery").expect("battery");
+        assert_eq!(battery.profile, "Quiet");
+        assert_eq!(battery.charge_limit, Some(80));
+        assert_eq!(battery.aura_brightness, 0);
+        assert!(!battery.highest_refresh);
+
+        let silent = super::preset_config("silent").expect("silent");
+        assert_eq!(silent.charge_limit, None);
+        assert!(super::preset_config("turbo").is_none());
+    }
+
+    #[test]
+    fn live_state_json_uses_the_names_the_ui_decodes() {
+        let live = LiveState {
+            asus: None,
+            display: DisplayState {
+                outputs: Vec::new(),
+                brightness: None,
+                error: None,
+            },
+            battery: None,
+            health: SystemHealth {
+                cpu_temp: Some(47.0),
+                gpu_temp: None,
+                fan_rpm: Some(2800),
+                power_watts: Some(16.5),
+            },
+        };
+        let value = serde_json::to_value(live).expect("live state serializes");
+        assert!(value.get("asus").is_some());
+        assert!(value.get("display").is_some());
+        assert!(value.get("battery").is_some());
+        assert!(value.get("health").is_some());
+        assert_eq!(value["health"]["cpu_temp"], 47.0);
+        assert!(value["health"]["gpu_temp"].is_null());
+        assert_eq!(value["health"]["fan_rpm"], 2800);
+    }
+
     #[test]
     #[ignore = "requires an ASUS laptop with asusd and KDE Wayland"]
     fn reads_live_snapshot() {
@@ -443,10 +572,7 @@ mod tests {
                 let profile_ok = asus.profiles.current_label == "Quiet";
                 let charge_ok = asus.charge_threshold == Some(80);
                 let brightness_ok = asus.aura.as_ref().map(|aura| aura.brightness) == Some(0);
-                let refresh_ok = snapshot
-                    .display
-                    .outputs
-                    .first()
+                let refresh_ok = super::internal_output(&snapshot.display.outputs)
                     .map(|output| output.current_mode.contains("@60"))
                     .unwrap_or(false);
                 if profile_ok && charge_ok && brightness_ok && refresh_ok {
