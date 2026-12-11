@@ -90,7 +90,11 @@ pub fn pick_wallpaper() -> Result<Option<String>, AppError> {
         .output()?;
 
     if !output.status.success() {
-        return Ok(None);
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        if stderr.is_empty() {
+            return Ok(None);
+        }
+        return Err(AppError::new(format!("kdialog failed: {stderr}")));
     }
 
     let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
@@ -498,6 +502,9 @@ fn run(program: &str, args: &[&str]) -> Result<(), AppError> {
 }
 
 fn validate_image_path(path: &str) -> Result<(), AppError> {
+    if path.starts_with('-') || path.chars().any(char::is_control) {
+        return Err(AppError::new("invalid wallpaper path"));
+    }
     let path = Path::new(path);
     if !path.is_file() {
         return Err(AppError::new("wallpaper file does not exist"));
@@ -513,6 +520,7 @@ fn validate_image_path(path: &str) -> Result<(), AppError> {
 fn validate_token(value: &str) -> Result<(), AppError> {
     if value.is_empty()
         || value.len() > 128
+        || value.starts_with('-')
         || !value
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-'))
