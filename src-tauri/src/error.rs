@@ -14,6 +14,12 @@ impl From<zbus::Error> for AppError {
     }
 }
 
+impl From<zbus::fdo::Error> for AppError {
+    fn from(value: zbus::fdo::Error) -> Self {
+        Self(value.to_string())
+    }
+}
+
 impl From<std::io::Error> for AppError {
     fn from(value: std::io::Error) -> Self {
         Self(value.to_string())

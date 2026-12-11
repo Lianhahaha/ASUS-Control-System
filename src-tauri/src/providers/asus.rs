@@ -135,17 +135,20 @@ async fn aura_limits(aura: &AuraProxy<'_>) -> (Vec<u32>, u32) {
 
 pub async fn read() -> Result<AsusState, AppError> {
     let connection = crate::providers::dbus::system().await?;
-    let platform = PlatformProxy::new(connection).await?;
+    let bus = zbus::fdo::DBusProxy::new(connection).await?;
+    let owner = zbus::names::BusName::try_from("xyz.ljones.Asusd")
+        .map_err(|error| AppError::new(error.to_string()))?;
+    if !bus.name_has_owner(owner).await? {
+        return Err(AppError::new("asusd is not running"));
+    }
 
-    let version = platform
-        .version()
-        .await
-        .unwrap_or_else(|_| "unknown".to_string());
-    let current = platform.platform_profile().await.unwrap_or(0);
-    let choices = platform
-        .platform_profile_choices()
-        .await
-        .unwrap_or_default();
+    let platform = PlatformProxy::new(connection).await?;
+    let version = platform.version().await?;
+    let current = platform.platform_profile().await?;
+    let choices = platform.platform_profile_choices().await?;
+    if choices.is_empty() {
+        return Err(AppError::new("asusd exposed no platform profiles"));
+    }
     let on_ac = platform.platform_profile_on_ac().await.unwrap_or(current);
     let on_battery = platform
         .platform_profile_on_battery()
@@ -257,15 +260,8 @@ fn aura_data(request: &AuraRequest) -> LedModeData {
 async fn read_aura(connection: &Connection) -> Result<AuraState, AppError> {
     let proxy = AuraProxy::new(connection).await?;
 
-    let mode = proxy.led_mode().await.unwrap_or(0);
-    let data = proxy.led_mode_data().await.unwrap_or((
-        0,
-        mode,
-        (0, 0, 0),
-        (0, 0, 0),
-        "Med".into(),
-        "Right".into(),
-    ));
+    let mode = proxy.led_mode().await?;
+    let data = proxy.led_mode_data().await?;
     let (data_mode, _zone, colour1, colour2, speed, direction) = data;
     let mode = if mode == 0 && data_mode != 0 {
         data_mode
@@ -273,17 +269,19 @@ async fn read_aura(connection: &Connection) -> Result<AuraState, AppError> {
         mode
     };
 
-    let brightness = proxy.brightness().await.unwrap_or(0);
+    let brightness = proxy.brightness().await?;
     let mut modes: Vec<AuraMode> = proxy
         .supported_basic_modes()
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|id| AuraMode {
             id,
             label: aura_mode_label(id).to_string(),
         })
         .collect();
+    if modes.is_empty() {
+        return Err(AppError::new("Aura exposed no supported modes"));
+    }
     modes.sort_by_key(|mode| mode.id);
 
     Ok(AuraState {
@@ -305,12 +303,11 @@ async fn read_armoury(connection: &Connection, path: &str) -> Result<ArmouryAttr
         .build()
         .await?;
 
-    let name = proxy.name().await.unwrap_or_else(|_| "unknown".to_string());
-    let current = proxy.current_value().await.unwrap_or(0);
+    let name = proxy.name().await?;
+    let current = proxy.current_value().await?;
     let possible = proxy
         .possible_values()
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|value| ArmouryOption {
             value,
