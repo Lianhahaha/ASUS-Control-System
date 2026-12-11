@@ -325,6 +325,56 @@ mod tests {
 
     #[test]
     #[ignore = "changes keyboard RGB; run explicitly on the target machine"]
+    fn aura_effect_live_round_trip() {
+        let before = tauri::async_runtime::block_on(super::get_snapshot())
+            .expect("snapshot")
+            .asus
+            .expect("asusd")
+            .aura
+            .expect("aura");
+        let target = if before.mode == 1 { 0 } else { 1 };
+
+        let request = super::AuraRequest {
+            mode: target,
+            colour1: before.colour1,
+            colour2: before.colour2,
+            speed: before.speed.clone(),
+            direction: before.direction.clone(),
+            brightness: before.brightness,
+        };
+
+        let result = tauri::async_runtime::block_on(super::set_aura_live(request)).and_then(|_| {
+            let after = tauri::async_runtime::block_on(super::get_snapshot())
+                .expect("snapshot after")
+                .asus
+                .expect("asusd")
+                .aura
+                .expect("aura");
+            if after.mode == target {
+                Ok(())
+            } else {
+                Err(crate::error::AppError::new(format!(
+                    "expected mode {target}, got {}",
+                    after.mode
+                )))
+            }
+        });
+
+        let restore = super::AuraRequest {
+            mode: before.mode,
+            colour1: before.colour1,
+            colour2: before.colour2,
+            speed: before.speed,
+            direction: before.direction,
+            brightness: before.brightness,
+        };
+        tauri::async_runtime::block_on(super::set_aura(restore)).expect("restore original effect");
+
+        result.expect("effect live round trip");
+    }
+
+    #[test]
+    #[ignore = "changes keyboard RGB; run explicitly on the target machine"]
     fn aura_colour_live_round_trip() {
         let before = tauri::async_runtime::block_on(super::get_snapshot())
             .expect("snapshot")

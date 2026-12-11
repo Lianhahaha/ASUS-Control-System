@@ -194,10 +194,10 @@ pub async fn set_aura(request: AuraRequest) -> Result<(), AppError> {
     let connection = crate::providers::dbus::system().await?;
     let aura = AuraProxy::new(connection).await?;
 
-    // The mode data carries the effect and colours; the mode property is the
-    // authoritative selector, so write data first and then select the mode.
-    aura.set_led_mode_data(aura_data(&request)).await?;
+    // Select the mode first. Writing effect data while the old mode is still
+    // active makes asusd reject the change with "Aura effect is not supported".
     aura.set_led_mode(request.mode).await?;
+    aura.set_led_mode_data(aura_data(&request)).await?;
     aura.set_brightness(request.brightness).await?;
 
     Ok(())
@@ -205,8 +205,8 @@ pub async fn set_aura(request: AuraRequest) -> Result<(), AppError> {
 
 fn aura_data(request: &AuraRequest) -> LedModeData {
     (
-        0,
         request.mode,
+        0,
         (request.colour1[0], request.colour1[1], request.colour1[2]),
         (request.colour2[0], request.colour2[1], request.colour2[2]),
         request.speed.clone(),
@@ -226,7 +226,7 @@ async fn read_aura(connection: &Connection) -> Result<AuraState, AppError> {
         "Med".into(),
         "Right".into(),
     ));
-    let (_, data_mode, colour1, colour2, speed, direction) = data;
+    let (data_mode, _zone, colour1, colour2, speed, direction) = data;
     let mode = if mode == 0 && data_mode != 0 {
         data_mode
     } else {
