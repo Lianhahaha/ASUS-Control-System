@@ -1,8 +1,17 @@
+use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use crate::model::{BatteryState, SystemHealth, SystemInfo};
+use crate::model::{
+    BatteryState, MemoryState, ResourcesState, StorageVolume, SystemHealth, SystemInfo,
+};
+
+const MIN_VOLUME_BYTES: u64 = 1_000_000_000;
+const REAL_FILESYSTEMS: &[&str] = &[
+    "ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs", "jfs", "reiserfs", "vfat", "exfat", "ntfs",
+    "ntfs3", "fuseblk", "zfs",
+];
 
 pub fn read_system_info() -> SystemInfo {
     SystemInfo {
@@ -68,6 +77,175 @@ pub fn read_health() -> SystemHealth {
     }
 }
 
+pub fn read_resources() -> ResourcesState {
+    ResourcesState {
+        memory: read_memory(),
+        storage: read_storage(),
+    }
+}
+
+fn read_memory() -> Option<MemoryState> {
+    parse_meminfo(&fs::read_to_string("/proc/meminfo").ok()?)
+}
+
+fn parse_meminfo(contents: &str) -> Option<MemoryState> {
+    let mut total = None;
+    let mut available = None;
+    let mut free = None;
+    let mut swap_total = None;
+    let mut swap_free = None;
+
+    for line in contents.lines() {
+        let Some((key, rest)) = line.split_once(':') else {
+            continue;
+        };
+        let Some(value) = rest
+            .split_whitespace()
+            .next()
+            .and_then(|value| value.parse::<u64>().ok())
+        else {
+            continue;
+        };
+        let bytes = value.saturating_mul(1024);
+        match key {
+            "MemTotal" => total = Some(bytes),
+            "MemAvailable" => available = Some(bytes),
+            "MemFree" => free = Some(bytes),
+            "SwapTotal" => swap_total = Some(bytes),
+            "SwapFree" => swap_free = Some(bytes),
+            _ => {}
+        }
+    }
+
+    let total = total?;
+    if total == 0 {
+        return None;
+    }
+    let available = available.or(free).unwrap_or(0).min(total);
+    let swap_total = swap_total.unwrap_or(0);
+    let swap_free = swap_free.unwrap_or(0).min(swap_total);
+
+    Some(MemoryState {
+        total_bytes: total,
+        used_bytes: total.saturating_sub(available),
+        available_bytes: available,
+        swap_total_bytes: swap_total,
+        swap_used_bytes: swap_total.saturating_sub(swap_free),
+    })
+}
+
+fn read_storage() -> Vec<StorageVolume> {
+    let Ok(contents) = fs::read_to_string("/proc/self/mounts") else {
+        return Vec::new();
+    };
+
+    let mut seen = HashSet::new();
+    let mut volumes = Vec::new();
+
+    for line in contents.lines() {
+        let mut fields = line.split_whitespace();
+        let (Some(device), Some(mount), Some(fstype)) =
+            (fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        if !REAL_FILESYSTEMS.contains(&fstype) || !seen.insert(device.to_string()) {
+            continue;
+        }
+
+        let mount = unescape_mount(mount);
+        let Some((total, used, free)) = statvfs(&mount) else {
+            continue;
+        };
+        if total < MIN_VOLUME_BYTES {
+            continue;
+        }
+
+        volumes.push(StorageVolume {
+            name: volume_name(&mount),
+            mount,
+            total_bytes: total,
+            used_bytes: used,
+            free_bytes: free,
+        });
+    }
+
+    volumes.sort_by(|left, right| {
+        volume_rank(&left.mount)
+            .cmp(&volume_rank(&right.mount))
+            .then_with(|| left.mount.cmp(&right.mount))
+    });
+    volumes
+}
+
+fn statvfs(mount: &str) -> Option<(u64, u64, u64)> {
+    let path = std::ffi::CString::new(mount).ok()?;
+    let mut stats: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: `path` is a valid NUL-terminated mount path and `stats` points
+    // to writable stack memory owned by this function.
+    if unsafe { libc::statvfs(path.as_ptr(), &mut stats) } != 0 {
+        return None;
+    }
+
+    let block = if stats.f_frsize > 0 {
+        stats.f_frsize
+    } else {
+        stats.f_bsize
+    } as u64;
+    let total = (stats.f_blocks as u64).saturating_mul(block);
+    let free = (stats.f_bavail as u64).saturating_mul(block);
+    let used = (stats.f_blocks as u64)
+        .saturating_sub(stats.f_bfree as u64)
+        .saturating_mul(block);
+    Some((total, used, free))
+}
+
+fn volume_name(mount: &str) -> String {
+    match mount {
+        "/" => "System".to_string(),
+        "/home" => "Home".to_string(),
+        other => other
+            .trim_end_matches('/')
+            .rsplit('/')
+            .next()
+            .filter(|name| !name.is_empty())
+            .unwrap_or(other)
+            .to_string(),
+    }
+}
+
+fn volume_rank(mount: &str) -> u8 {
+    match mount {
+        "/" => 0,
+        "/home" => 1,
+        _ => 2,
+    }
+}
+
+fn unescape_mount(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+
+    while index < bytes.len() {
+        if bytes[index] == b'\\' && index + 3 < bytes.len() {
+            let digits = &bytes[index + 1..index + 4];
+            if digits.iter().all(|digit| (b'0'..=b'7').contains(digit)) {
+                let code = digits
+                    .iter()
+                    .fold(0u16, |value, digit| value * 8 + u16::from(*digit - b'0'));
+                out.push(code as u8);
+                index += 4;
+                continue;
+            }
+        }
+        out.push(bytes[index]);
+        index += 1;
+    }
+
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn hwmon_path(name: &str) -> Option<std::path::PathBuf> {
     let entries = fs::read_dir("/sys/class/hwmon").ok()?;
     for entry in entries.flatten() {
@@ -128,4 +306,52 @@ fn read_u32(path: impl AsRef<Path>) -> Option<u32> {
 
 fn read_f64(path: impl AsRef<Path>) -> Option<f64> {
     read_trim(path)?.parse().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn parses_meminfo_into_bytes() {
+        let memory = super::parse_meminfo(
+            "MemTotal:       16384000 kB\n\
+             MemFree:         2048000 kB\n\
+             MemAvailable:    8192000 kB\n\
+             SwapTotal:       2097152 kB\n\
+             SwapFree:        1048576 kB\n",
+        )
+        .expect("meminfo parses");
+
+        assert_eq!(memory.total_bytes, 16_384_000 * 1024);
+        assert_eq!(memory.available_bytes, 8_192_000 * 1024);
+        assert_eq!(memory.used_bytes, (16_384_000 - 8_192_000) * 1024);
+        assert_eq!(memory.swap_total_bytes, 2_097_152 * 1024);
+        assert_eq!(memory.swap_used_bytes, 1_048_576 * 1024);
+    }
+
+    #[test]
+    fn falls_back_to_memfree_when_memavailable_is_missing() {
+        let memory = super::parse_meminfo(
+            "MemTotal: 1000 kB\n\
+             MemFree: 250 kB\n",
+        )
+        .expect("meminfo parses");
+        assert_eq!(memory.available_bytes, 250 * 1024);
+        assert_eq!(memory.used_bytes, 750 * 1024);
+    }
+
+    #[test]
+    fn unescapes_mount_paths() {
+        assert_eq!(
+            super::unescape_mount("/run/media/My\\040Disk"),
+            "/run/media/My Disk"
+        );
+        assert_eq!(super::unescape_mount("/mnt/plain"), "/mnt/plain");
+    }
+
+    #[test]
+    fn names_volumes_for_the_ui() {
+        assert_eq!(super::volume_name("/"), "System");
+        assert_eq!(super::volume_name("/home"), "Home");
+        assert_eq!(super::volume_name("/run/media/peon/USB"), "USB");
+    }
 }

@@ -8,6 +8,7 @@ pub struct Snapshot {
     pub appearance: AppearanceState,
     pub battery: Option<BatteryState>,
     pub health: SystemHealth,
+    pub resources: ResourcesState,
     pub capabilities: Capabilities,
 }
 
@@ -20,11 +21,36 @@ pub struct SystemHealth {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct ResourcesState {
+    pub memory: Option<MemoryState>,
+    pub storage: Vec<StorageVolume>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct MemoryState {
+    pub total_bytes: u64,
+    pub used_bytes: u64,
+    pub available_bytes: u64,
+    pub swap_total_bytes: u64,
+    pub swap_used_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct StorageVolume {
+    pub name: String,
+    pub mount: String,
+    pub total_bytes: u64,
+    pub used_bytes: u64,
+    pub free_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct LiveState {
     pub asus: Option<AsusState>,
     pub display: DisplayState,
     pub battery: Option<BatteryState>,
     pub health: SystemHealth,
+    pub resources: ResourcesState,
 }
 
 #[derive(Debug, Clone, Serialize)]

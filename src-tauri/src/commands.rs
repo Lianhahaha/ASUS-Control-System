@@ -47,6 +47,7 @@ pub async fn get_snapshot() -> Result<Snapshot, AppError> {
 
     let battery = system::read_battery();
     let health = system::read_health();
+    let resources = system::read_resources();
     let power_profiles_daemon = system::ppd_active();
     if power_profiles_daemon {
         warnings.push(
@@ -74,6 +75,7 @@ pub async fn get_snapshot() -> Result<Snapshot, AppError> {
         appearance: appearance_state,
         battery,
         health,
+        resources,
         capabilities,
     })
 }
@@ -91,12 +93,14 @@ pub async fn get_live_state() -> Result<LiveState, AppError> {
     };
     let battery = system::read_battery();
     let health = system::read_health();
+    let resources = system::read_resources();
 
     Ok(LiveState {
         asus: asus_state,
         display: display_state,
         battery,
         health,
+        resources,
     })
 }
 
@@ -375,7 +379,10 @@ pub async fn set_aura(request: AuraRequest) -> Result<Snapshot, AppError> {
 
 #[cfg(test)]
 mod tests {
-    use crate::model::{DisplayMode, DisplayOutput, DisplayState, LiveState, SystemHealth};
+    use crate::model::{
+        DisplayMode, DisplayOutput, DisplayState, LiveState, MemoryState, ResourcesState,
+        StorageVolume, SystemHealth,
+    };
 
     fn fake_output(name: &str, connected: bool) -> DisplayOutput {
         DisplayOutput {
@@ -449,6 +456,22 @@ mod tests {
                 fan_rpm: Some(2800),
                 power_watts: Some(16.5),
             },
+            resources: ResourcesState {
+                memory: Some(MemoryState {
+                    total_bytes: 17_179_869_184,
+                    used_bytes: 8_589_934_592,
+                    available_bytes: 8_589_934_592,
+                    swap_total_bytes: 2_147_483_648,
+                    swap_used_bytes: 0,
+                }),
+                storage: vec![StorageVolume {
+                    name: "System".to_string(),
+                    mount: "/".to_string(),
+                    total_bytes: 536_870_912_000,
+                    used_bytes: 214_748_364_800,
+                    free_bytes: 322_122_547_200,
+                }],
+            },
         };
         let value = serde_json::to_value(live).expect("live state serializes");
         assert!(value.get("asus").is_some());
@@ -458,6 +481,15 @@ mod tests {
         assert_eq!(value["health"]["cpu_temp"], 47.0);
         assert!(value["health"]["gpu_temp"].is_null());
         assert_eq!(value["health"]["fan_rpm"], 2800);
+        assert_eq!(
+            value["resources"]["memory"]["total_bytes"],
+            17_179_869_184u64
+        );
+        assert_eq!(value["resources"]["storage"][0]["mount"], "/");
+        assert_eq!(
+            value["resources"]["storage"][0]["free_bytes"],
+            322_122_547_200u64
+        );
     }
 
     #[test]
@@ -550,6 +582,8 @@ mod tests {
         let state = tauri::async_runtime::block_on(super::get_live_state()).expect("live state");
         assert!(!state.display.outputs.is_empty());
         assert!(state.health.cpu_temp.is_some() || state.health.gpu_temp.is_some());
+        assert!(state.resources.memory.is_some());
+        assert!(!state.resources.storage.is_empty());
     }
 
     #[test]
