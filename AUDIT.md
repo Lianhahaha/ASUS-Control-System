@@ -19,7 +19,7 @@ performed manually, with two independent reviewer agents plus static tooling.
 | --- | --- |
 | `cargo fmt --check` | clean |
 | `cargo clippy --all-targets -- -W clippy::all` | clean |
-| `cargo test` (unit) | 6 passed, 0 failed |
+| `cargo test` (unit) | 10 passed, 0 failed |
 | `elm make` | clean |
 | `bash -n scripts/*.sh` | all clean |
 | `shellcheck scripts/*.sh` | clean |
@@ -32,7 +32,8 @@ Passed: snapshot probe, profile switch, kernel charge limit, Aura colour,
 Aura effect (Breathe), Pulse (mode 10), brightness, wallpaper swap,
 appearance/theme re-apply, display refresh 144↔60, night light on/off,
 live-state read, AC/battery profile preferences, and a full Battery preset
-round-trip with restore.
+round-trip with restore. The live-state read also checks memory and storage
+telemetry.
 
 ## Findings
 
@@ -488,6 +489,24 @@ state polling. Findings from reviewing those additions:
 | Presets page | Preset cards were text-only and the Apply buttons stretched across wide cards. | **FIXED** — mode icons, structured effect lists, and compact outlined actions. |
 | Colour editor | A 62 px solid colour block dominated the card. | **FIXED** — replaced with a slim colour strip, tighter tabs, and round swatches. |
 | Motion | No reduced-motion handling. | **FIXED** — page fade and transitions are disabled under `prefers-reduced-motion`. |
+
+## Resource telemetry
+
+Memory and storage are read from the kernel without spawning `df`:
+
+- `/proc/meminfo` provides `MemTotal`, `MemAvailable` (falling back to
+  `MemFree`), and swap totals.
+- `/proc/self/mounts` is filtered to real filesystems (`ext*`, `btrfs`, `xfs`,
+  `f2fs`, `vfat`, `exfat`, `ntfs`, `zfs`, and similar) and every mount is
+  measured with `statvfs`.
+- Volumes smaller than 1 GB are skipped, and mounts sharing a device are
+  deduplicated, so btrfs subvolumes do not appear three times.
+- Root and `/home` are ordered first, then other mounts.
+- Both snapshot and live-state reads include resources; the 3 s poll keeps RAM
+  and free-space figures current.
+
+Known limits: network filesystems are only shown if their fstype is in the
+allow-list, and btrfs subvolumes of the same device are represented once.
 
 ## Residual risks
 

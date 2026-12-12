@@ -58,6 +58,8 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
   limit (60/80/100%), and battery health.
 - **System health** — CPU/GPU temperature with a rolling two-minute graph,
   fan RPM, and battery power draw, refreshed in the background.
+- **Memory & storage** — live RAM and swap usage, plus used/free space for
+  mounted volumes, with usage meters in the sidebar and overview.
 - **Live state sync** — external changes from Fn keys, `asusctl`, or KDE's
   brightness controls are polled back into the UI without needing a manual
   refresh.
