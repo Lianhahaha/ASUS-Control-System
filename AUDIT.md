@@ -476,6 +476,19 @@ state polling. Findings from reviewing those additions:
 | Appearance sync | Theme/wallpaper/night-light changes made in System Settings are not part of the polled live state. | **OPEN** — appearance reads spawn subprocesses, so they remain manual-refresh. |
 | Health sources | Fan RPM comes from the `asus` hwmon; some models expose no fan sensor and show `—`. Power is the battery charge/discharge magnitude, not wall draw. | **DOCUMENTED** — the label says “Battery power”; missing values render as `—`. |
 
+## UI polish pass
+
+| Area | Finding | Status |
+| --- | --- | --- |
+| Battery meter | The segmented bar was filled from battery **health** instead of charge level, so an 83% battery appeared full. | **FIXED** — the smooth meter now uses `capacity` and shows health/cycles separately. |
+| Icons | Sidebar and preset icons were rendered with `Html.node "svg"`, which creates HTML nodes without the SVG namespace, so they were invisible. | **FIXED** — added `elm/svg` and real `Svg.svg`/`Svg.path` nodes. |
+| Typography | The UI fell back to system fonts, so headings lacked a consistent voice. | **FIXED** — bundled Barlow and Barlow Condensed (SIL OFL) for body and display text. |
+| Sidebar | “Display & Appearance” wrapped to two lines; glyph icons were inconsistent. | **FIXED** — shorter one-line labels, inline SVG icons, a grouped health panel, and a clearer active state. |
+| Keyboard controls | Speed/Direction/Brightness sat below the large colour editor. | **FIXED** — the frequently used controls now come before colour calibration. |
+| Presets page | Preset cards were text-only and the Apply buttons stretched across wide cards. | **FIXED** — mode icons, structured effect lists, and compact outlined actions. |
+| Colour editor | A 62 px solid colour block dominated the card. | **FIXED** — replaced with a slim colour strip, tighter tabs, and round swatches. |
+| Motion | No reduced-motion handling. | **FIXED** — page fade and transitions are disabled under `prefers-reduced-motion`. |
+
 ## Residual risks
 
 1. Theme switching can reset the Plasma layout; the UI applies global themes immediately.

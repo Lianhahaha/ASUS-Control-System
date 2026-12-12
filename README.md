@@ -20,9 +20,10 @@ click time.
 
 ## Design
 
-A TUF-inspired dark shell: gold accent rail, a stylized TUF badge, segmented
-profile and charge controls, a battery matrix, a hardware-service grid, and an
-illuminated keyboard preview that follows the active RGB colour.
+A TUF-inspired dark shell: gold accent rail, a stylized TUF badge, condensed
+Barlow typography, inline SVG icons, segmented profile and charge controls, a
+smooth battery meter, a hardware-service grid, and an illuminated keyboard
+preview that follows the active RGB colour.
 
 The TUF badge is a stylized recreation for this interface. ASUS and TUF are
 trademarks of ASUSTeK Computer Inc.; this project is not affiliated with ASUS.

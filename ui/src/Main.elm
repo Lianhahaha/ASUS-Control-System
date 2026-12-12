@@ -6,11 +6,13 @@ import Browser.Dom
 import Browser.Events
 import Decode
 import Html exposing (..)
-import Html.Attributes exposing (alt, class, disabled, id, selected, src, style, type_, value)
+import Html.Attributes exposing (alt, attribute, class, disabled, id, selected, src, style, type_, value)
 import Html.Events exposing (on, onClick, onInput, targetValue)
 import Html.Lazy
 import Json.Decode as Json
 import Process
+import Svg
+import Svg.Attributes as SvgAttr
 import Task
 import Types exposing (..)
 
@@ -472,12 +474,13 @@ viewSidebar model =
                 ]
             ]
         , nav [ class "side-nav" ]
-            [ sideNavButton model.page Overview "▦" "Overview"
-            , sideNavButton model.page Appearance "◫" "Display & Appearance"
-            , sideNavAnchor "☀" "Lighting" "keyboard"
-            , sideNavAnchor "▰" "Battery" "battery"
-            , sideNavAnchor "◈" "GPU Mode" "gpu"
-            , sideNavButton model.page Presets "≡" "Profiles"
+            [ div [ class "nav-label" ] [ text "Control" ]
+            , sideNavButton model.page Overview "overview" "Overview"
+            , sideNavButton model.page Appearance "display" "Display"
+            , sideNavAnchor "keyboard" "Lighting" "keyboard"
+            , sideNavAnchor "battery" "Battery" "battery"
+            , sideNavAnchor "gpu" "GPU Mode" "gpu"
+            , sideNavButton model.page Presets "presets" "Presets"
             ]
         , div [ class "sidebar-foot" ] (sidebarStatus model)
         ]
@@ -489,7 +492,7 @@ sideNavButton current page icon label =
         [ class ("side-nav-item" ++ activeClass (samePage current page))
         , onClick (GoToPage page)
         ]
-        [ span [ class "nav-icon" ] [ text icon ]
+        [ span [ class "nav-icon" ] [ svgIcon icon ]
         , span [ class "side-nav-label" ] [ text label ]
         ]
 
@@ -500,7 +503,7 @@ sideNavAnchor icon label sectionId =
         [ class "side-nav-item"
         , onClick (GoToSection Overview sectionId)
         ]
-        [ span [ class "nav-icon" ] [ text icon ]
+        [ span [ class "nav-icon" ] [ svgIcon icon ]
         , span [ class "side-nav-label" ] [ text label ]
         ]
 
@@ -509,10 +512,14 @@ sidebarStatus : Model -> List (Html Msg)
 sidebarStatus model =
     case model.state of
         Ready snapshot ->
-            [ div [ class "side-health-title" ] [ text "System Health" ]
-            , sideHealthRow "CPU" (tempText snapshot.health.cpuTemp)
-            , sideHealthRow "GPU" (tempText snapshot.health.gpuTemp)
-            , sideHealthRow "Fan" (rpmText snapshot.health.fanRpm)
+            [ div [ class "side-health-title" ] [ text "System health" ]
+            , div [ class "side-health-grid" ]
+                [ sideHealthMetric "CPU" (tempText snapshot.health.cpuTemp)
+                , sideHealthMetric "GPU" (tempText snapshot.health.gpuTemp)
+                , sideHealthMetric "Fan" (rpmText snapshot.health.fanRpm)
+                , sideHealthMetric "Power" (powerText snapshot.health.powerWatts)
+                ]
+            , div [ class "side-divider" ] []
             , div [ class "side-status" ]
                 [ span [ class ("dot " ++ availabilityClass snapshot.capabilities.asusd) ] []
                 , text
@@ -531,7 +538,12 @@ sidebarStatus model =
                 ]
             , div [ class "side-meta" ] [ text ("kernel " ++ snapshot.system.kernel) ]
             , div [ class "side-meta" ]
-                [ text (snapshot.system.sessionType ++ " · " ++ snapshot.system.desktop) ]
+                [ text
+                    (capitalize snapshot.system.sessionType
+                        ++ " · "
+                        ++ snapshot.system.desktop
+                    )
+                ]
             ]
 
         _ ->
@@ -542,20 +554,40 @@ sidebarStatus model =
             ]
 
 
+sideHealthMetric : String -> String -> Html Msg
+sideHealthMetric label value =
+    div [ class "side-health-metric" ]
+        [ span [] [ text label ]
+        , span [ class "side-health-value" ] [ text value ]
+        ]
+
+
 viewPageHeader : Model -> Html Msg
 viewPageHeader model =
     header [ class "page-head" ]
-        [ div []
-            [ h1 [] [ text (pageTitle model.page) ]
+        [ div [ class "page-intro" ]
+            [ div [ class "eyebrow" ] [ text "TUF command center" ]
+            , h1 [] [ text (pageTitle model.page) ]
             , p [ class "subtitle" ] [ text (pageSubtitle model.page) ]
             ]
         , div [ class "actions" ]
-            [ if model.busy then
-                span [ class "busy" ] [ text "Applying…" ]
+            [ div [ class "live-pill" ]
+                [ span [ class "pulse" ] []
+                , text "Live sync"
+                ]
+            , if model.busy then
+                span [ class "busy" ] [ text "Applying" ]
 
               else
                 text ""
-            , button [ class "button", onClick Reload ] [ text "Refresh" ]
+            , button
+                [ class "button"
+                , onClick Reload
+                , attribute "aria-label" "Refresh system state"
+                ]
+                [ span [ class "icon" ] [ svgIcon "refresh" ]
+                , text "Refresh"
+                ]
             ]
         ]
 
@@ -636,15 +668,12 @@ viewErrorBanner maybeError =
 viewDashboard : Model -> Snapshot -> Html Msg
 viewDashboard model snapshot =
     div [ class "page-body" ]
-        [ div [ class "status-strip" ]
-            [ span [ class ("dot " ++ availabilityClass snapshot.capabilities.asusd) ] []
-            , text (snapshot.system.product)
-            , span [ class "status-sep" ] [ text "·" ]
-            , text (snapshot.system.os)
-            , span [ class "status-sep" ] [ text "·" ]
-            , text snapshot.system.sessionType
-            , span [ class "status-sep" ] [ text "·" ]
-            , text ("kernel " ++ snapshot.system.kernel)
+        [ div [ class "system-strip" ]
+            [ span [ class "sys-pill product" ] [ text (productName snapshot.system.product) ]
+            , span [ class "sys-pill" ] [ text snapshot.system.os ]
+            , span [ class "sys-pill" ]
+                [ text (capitalize snapshot.system.sessionType ++ " · " ++ snapshot.system.desktop) ]
+            , span [ class "sys-pill mono" ] [ text ("kernel " ++ snapshot.system.kernel) ]
             ]
         , case model.page of
             Overview ->
@@ -692,7 +721,7 @@ healthCard health history =
             , healthMetric "Battery power" (powerText health.powerWatts) []
             ]
         , div [ class "muted small health-note" ]
-            [ text "Temperatures show the last 40 samples, about two minutes." ]
+            [ text "Rolling 2-minute history · 40 samples" ]
         ]
 
 
@@ -719,12 +748,29 @@ sparkline samples =
             |> List.map
                 (\sample ->
                     div
-                        [ class "spark-bar"
+                        [ class ("spark-bar " ++ tempTone sample)
                         , style "height" (sparkHeight sample)
                         ]
                         []
                 )
         )
+
+
+tempTone : Maybe Float -> String
+tempTone maybeTemp =
+    case maybeTemp of
+        Just temp ->
+            if temp >= 82 then
+                "tone-hot"
+
+            else if temp >= 65 then
+                "tone-warm"
+
+            else
+                "tone-cool"
+
+        Nothing ->
+            ""
 
 
 sparkHeight : Maybe Float -> String
@@ -735,14 +781,6 @@ sparkHeight maybeTemp =
 
         Just temp ->
             String.fromFloat (8 + 92 * clamp 0 1 ((temp - 30) / 70)) ++ "%"
-
-
-sideHealthRow : String -> String -> Html Msg
-sideHealthRow label value =
-    div [ class "side-health-row" ]
-        [ span [] [ text label ]
-        , span [ class "side-health-value" ] [ text value ]
-        ]
 
 
 tempText : Maybe Float -> String
@@ -778,20 +816,45 @@ powerText maybePower =
 viewPresets : Model -> Snapshot -> Html Msg
 viewPresets model snapshot =
     div [ class "presets-page" ]
-        [ card "Quick presets"
-            [ div [ class "row muted small" ]
-                [ text
-                    ("Current profile: "
-                        ++ Maybe.withDefault "unknown"
-                            (Maybe.map (\asus -> asus.profiles.currentLabel) snapshot.asus)
-                    )
+        [ card "Quick modes"
+            [ div [ class "profile-meta" ]
+                [ span [ class "chip" ]
+                    [ text
+                        ("Current profile: "
+                            ++ Maybe.withDefault "unknown"
+                                (Maybe.map (\asus -> asus.profiles.currentLabel) snapshot.asus)
+                        )
+                    ]
                 ]
             , div [ class "preset-grid" ]
-                [ presetCard model.busy "Gaming" "Performance · highest refresh · RGB on" "gaming"
-                , presetCard model.busy "Battery" "Quiet · 60 Hz · RGB off · charge 80%" "battery"
-                , presetCard model.busy "Silent" "Quiet · 60 Hz · RGB off · charge unchanged" "silent"
+                [ presetCard model.busy
+                    "Gaming"
+                    "bolt"
+                    [ "Performance profile"
+                    , "Highest refresh rate"
+                    , "Keyboard RGB on"
+                    ]
+                    "gaming"
+                , presetCard model.busy
+                    "Battery"
+                    "battery"
+                    [ "Quiet profile"
+                    , "60 Hz display"
+                    , "Keyboard RGB off"
+                    , "Charge limit 80%"
+                    ]
+                    "battery"
+                , presetCard model.busy
+                    "Silent"
+                    "moon"
+                    [ "Quiet profile"
+                    , "60 Hz display"
+                    , "Keyboard RGB off"
+                    , "Charge unchanged"
+                    ]
+                    "silent"
                 ]
-            , div [ class "muted small" ]
+            , div [ class "card-foot" ]
                 [ text "dGPU mode stays unchanged while it is read-only." ]
             ]
         , card "Profile automation"
@@ -800,26 +863,34 @@ viewPresets model snapshot =
                     [ muted "asusd is not available" ]
 
                 Just asus ->
-                    [ themeRow "On AC"
-                        (profileSelect asus.profiles.onAc asus.profiles.choices SetProfileOnAc)
-                    , themeRow "On battery"
-                        (profileSelect asus.profiles.onBattery asus.profiles.choices SetProfileOnBattery)
-                    , div [ class "muted small" ]
-                        [ text "asusd applies these when AC power changes." ]
+                    [ div [ class "auto-grid" ]
+                        [ div [ class "auto-tile" ]
+                            [ div [ class "label" ] [ text "On AC power" ]
+                            , profileSelect asus.profiles.onAc asus.profiles.choices SetProfileOnAc
+                            ]
+                        , div [ class "auto-tile" ]
+                            [ div [ class "label" ] [ text "On battery" ]
+                            , profileSelect asus.profiles.onBattery asus.profiles.choices SetProfileOnBattery
+                            ]
+                        ]
+                    , div [ class "card-foot" ]
+                        [ text "asusd applies the matching profile when AC power changes." ]
                     ]
             )
         ]
 
 
-presetCard : Bool -> String -> String -> String -> Html Msg
-presetCard busy name description key =
+presetCard : Bool -> String -> String -> List String -> String -> Html Msg
+presetCard busy name icon points presetKey =
     div [ class "preset-card" ]
-        [ div [ class "preset-title" ] [ text name ]
-        , div [ class "muted small" ] [ text description ]
+        [ div [ class "preset-icon" ] [ svgIcon icon ]
+        , div [ class "preset-title" ] [ text name ]
+        , ul [ class "preset-points" ]
+            (List.map (\point -> li [] [ text point ]) points)
         , button
             [ class "button"
             , disabled busy
-            , onClick (ApplyPreset key)
+            , onClick (ApplyPreset presetKey)
             ]
             [ text
                 (if busy then
@@ -1306,9 +1377,12 @@ profileCard maybeAsus =
                 [ muted "asusd is not available" ]
 
             Just asus ->
-                [ div [ class "card-title-row" ]
-                    [ div [ class "big" ] [ text asus.profiles.currentLabel ]
-                    , span [ class "muted small" ] [ text "Performance" ]
+                [ div [ class "profile-hero" ]
+                    [ div []
+                        [ span [ class "profile-hero-label" ] [ text "Current mode" ]
+                        , div [ class "big" ] [ text asus.profiles.currentLabel ]
+                        ]
+                    , span [ class "muted small" ] [ text ("asusd " ++ asus.daemonVersion) ]
                     ]
                 , div [ class "profile-meta" ]
                     [ span [ class "chip" ] [ text ("On AC: " ++ asus.profiles.onAcLabel) ]
@@ -1316,7 +1390,7 @@ profileCard maybeAsus =
                     ]
                 , div [ class "segmented" ]
                     (List.map (profileChoiceButton asus.profiles.current) asus.profiles.choices)
-                , div [ class "muted small" ]
+                , div [ class "card-foot" ]
                     [ text "Managed by asusd · applies immediately." ]
                 ]
         )
@@ -1334,7 +1408,7 @@ profileChoiceButton current choice =
         ]
         [ span [] [ text choice.label ]
         , if active then
-            span [ class "segment-sub" ] [ text "Active" ]
+            span [ class "segment-dot" ] []
 
           else
             text ""
@@ -1359,16 +1433,24 @@ keyboardCard model maybeAsus =
                     ( red, green, blue ) =
                         currentColour target model
                 in
-                [ div [ class "card-title-row" ]
-                    [ div [ class "big" ] [ text aura.modeLabel ]
+                [ div [ class "profile-hero" ]
+                    [ div []
+                        [ span [ class "profile-hero-label" ] [ text "Active effect" ]
+                        , div [ class "big" ] [ text aura.modeLabel ]
+                        ]
                     , div [ class "row muted small" ]
                         [ colourSwatch aura.colour1
-                        , text ("  " ++ aura.speed ++ " · " ++ aura.direction)
+                        , text (aura.speed ++ " · " ++ aura.direction)
                         ]
                     ]
                 , keyboardScene aura
                 , div [ class "row label" ] [ text "Effect presets" ]
                 , chips (List.map (auraModeButton base aura.mode) aura.modes)
+                , div [ class "keyboard-controls" ]
+                    [ controlBlock "Speed" (chips (List.map (speedButton base aura.speed) [ "Low", "Med", "High" ]))
+                    , controlBlock "Direction" (chips (List.map (directionButton base aura.direction) [ "Left", "Right" ]))
+                    , controlBlock "Brightness" (chips (List.map (brightnessButton base aura.brightness) (List.range 0 3)))
+                    ]
                 , div [ class "row label" ] [ text "Colour calibration" ]
                 , div [ class "colour-editor" ]
                     [ div [ class "colour-preview", style "background" (previewGradient aura target ( red, green, blue )) ] []
@@ -1395,11 +1477,6 @@ keyboardCard model maybeAsus =
 
                       else
                         text ""
-                    ]
-                , div [ class "keyboard-controls" ]
-                    [ controlBlock "Speed" (chips (List.map (speedButton base aura.speed) [ "Low", "Med", "High" ]))
-                    , controlBlock "Direction" (chips (List.map (directionButton base aura.direction) [ "Left", "Right" ]))
-                    , controlBlock "Brightness" (chips (List.map (brightnessButton base aura.brightness) (List.range 0 3)))
                     ]
                 ]
         )
@@ -1514,37 +1591,55 @@ batteryCard maybeBattery =
                             Nothing ->
                                 "unknown"
 
-                    filled =
-                        battery.health
-                            |> Maybe.map (\health -> round (clamp 0 100 health / 10))
-                            |> Maybe.withDefault 0
-                in
-                [ div [ class "card-title-row" ]
-                    [ div [ class "big" ] [ text (String.fromInt battery.capacity ++ "%") ]
-                    , span [ class "muted small" ] [ text "Battery" ]
-                    ]
-                , div [ class "battery-bar" ]
-                    (List.indexedMap
-                        (\index _ ->
-                            div
-                                [ class
-                                    ("battery-cell"
-                                        ++ (if index < filled then " filled" else "")
-                                    )
-                                ]
-                                []
-                        )
-                        (List.range 0 9)
-                    )
-                , row
-                    (case battery.cycles of
-                        Just cycles ->
-                            "Health " ++ healthText ++ " · " ++ String.fromInt cycles ++ " cycles"
+                    cyclesText =
+                        case battery.cycles of
+                            Just cycles ->
+                                String.fromInt cycles ++ " cycles"
 
-                        Nothing ->
-                            "Health " ++ healthText
-                    )
-                , row battery.status
+                            Nothing ->
+                                "Cycles unknown"
+
+                    activeStatus =
+                        let
+                            status =
+                                String.toLower battery.status
+                        in
+                        status == "charging" || status == "full"
+
+                    capacity =
+                        clamp 0 100 battery.capacity
+                in
+                [ div [ class "battery-head" ]
+                    [ div []
+                        [ span [ class "profile-hero-label" ] [ text "Charge level" ]
+                        , div [ class "big" ] [ text (String.fromInt capacity ++ "%") ]
+                        ]
+                    , span
+                        [ class
+                            ("battery-status"
+                                ++ (if activeStatus then
+                                        ""
+
+                                    else
+                                        " idle"
+                                   )
+                            )
+                        ]
+                        [ text battery.status ]
+                    ]
+                , div [ class "battery-meter" ]
+                    [ div [ class "battery-track" ]
+                        [ div
+                            [ class "battery-fill"
+                            , style "width" (String.fromInt capacity ++ "%")
+                            ]
+                            []
+                        ]
+                    ]
+                , div [ class "battery-meta" ]
+                    [ span [] [ text ("Health " ++ healthText) ]
+                    , span [] [ text cyclesText ]
+                    ]
                 ]
         )
 
@@ -1558,23 +1653,26 @@ chargeCard maybeAsus =
 
             Just asus ->
                 [ div [ class "card-title-row" ]
-                    [ div [ class "big" ]
-                        [ text
-                            (Maybe.withDefault "unknown"
-                                (Maybe.map (\val -> String.fromInt val ++ "%") asus.chargeThreshold)
-                            )
+                    [ div []
+                        [ span [ class "profile-hero-label" ] [ text "Kernel threshold" ]
+                        , div [ class "big" ]
+                            [ text
+                                (Maybe.withDefault "unknown"
+                                    (Maybe.map (\val -> String.fromInt val ++ "%") asus.chargeThreshold)
+                                )
+                            ]
                         ]
-                    , span [ class "muted small" ] [ text "Charge limit" ]
+                    , span [ class "chip" ] [ text "Writable" ]
                     ]
                 , div [ class "segmented" ]
                     (List.map (chargeLimitButton asus.chargeThreshold) [ 100, 80, 60 ])
-                , row
-                    ("Firmware mode: "
-                        ++ Maybe.withDefault "unknown" (Maybe.map .currentLabel asus.charge)
-                        ++ " · read-only"
-                    )
-                , div [ class "muted small" ]
-                    [ text "Uses the kernel charge threshold and applies immediately." ]
+                , div [ class "card-foot" ]
+                    [ text
+                        ("Firmware mode: "
+                            ++ Maybe.withDefault "unknown" (Maybe.map .currentLabel asus.charge)
+                            ++ " · read-only"
+                        )
+                    ]
                 ]
         )
 
@@ -1591,7 +1689,7 @@ chargeLimitButton current value =
         ]
         [ span [] [ text (String.fromInt value ++ "%") ]
         , if active then
-            span [ class "segment-sub" ] [ text "Set" ]
+            span [ class "segment-dot" ] []
 
           else
             text ""
@@ -1706,6 +1804,92 @@ availabilityClass available =
 
     else
         "off"
+
+
+capitalize : String -> String
+capitalize value =
+    case String.uncons value of
+        Just ( first, rest ) ->
+            String.fromChar (Char.toUpper first) ++ rest
+
+        Nothing ->
+            value
+
+
+productName : String -> String
+productName value =
+    value
+        |> String.split "_"
+        |> List.head
+        |> Maybe.withDefault value
+
+
+svgIcon : String -> Html msg
+svgIcon name =
+    Svg.svg
+        [ SvgAttr.viewBox "0 0 24 24"
+        , SvgAttr.fill "none"
+        , SvgAttr.stroke "currentColor"
+        , SvgAttr.strokeWidth "1.7"
+        , SvgAttr.strokeLinecap "round"
+        , SvgAttr.strokeLinejoin "round"
+        , attribute "aria-hidden" "true"
+        ]
+        (List.map
+            (\path -> Svg.path [ SvgAttr.d path ] [])
+            (iconPaths name)
+        )
+
+
+iconPaths : String -> List String
+iconPaths name =
+    case name of
+        "overview" ->
+            [ "M4 4h6v6H4z", "M14 4h6v6h-6z", "M4 14h6v6H4z", "M14 14h6v6h-6z" ]
+
+        "display" ->
+            [ "M3 5h18v11H3z", "M8 20h8", "M12 16v4" ]
+
+        "keyboard" ->
+            [ "M3 6h18v11H3z"
+            , "M6.5 10h.01"
+            , "M9.5 10h.01"
+            , "M12.5 10h.01"
+            , "M15.5 10h.01"
+            , "M18 10h.01"
+            , "M7 14h10"
+            ]
+
+        "battery" ->
+            [ "M4 8h13v8H4z", "M17 10h2.5v4H17z", "M7 11v2", "M10 11v2", "M13 11v2" ]
+
+        "gpu" ->
+            [ "M7 7h10v10H7z"
+            , "M10 10h4v4h-4z"
+            , "M9 3v3"
+            , "M15 3v3"
+            , "M9 18v3"
+            , "M15 18v3"
+            , "M3 9h3"
+            , "M3 15h3"
+            , "M18 9h3"
+            , "M18 15h3"
+            ]
+
+        "presets" ->
+            [ "M4 7h16", "M8 4v6", "M4 12h16", "M16 9v6", "M4 17h16", "M11 14v6" ]
+
+        "refresh" ->
+            [ "M20 11a8 8 0 1 0-2.4 6.6", "M20 4v7h-7" ]
+
+        "bolt" ->
+            [ "M13 2 5 13h6l-1 9 8-11h-6z" ]
+
+        "moon" ->
+            [ "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" ]
+
+        _ ->
+            [ "M4 12h16" ]
 
 
 colourSwatch : List Int -> Html msg
