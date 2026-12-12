@@ -7,23 +7,25 @@ import Types exposing (..)
 
 snapshot : Decoder Snapshot
 snapshot =
-    D.map7 Snapshot
+    D.map8 Snapshot
         (D.field "system" systemInfo)
         (D.field "asus" (D.nullable asusState))
         (D.field "display" displayState)
         (D.field "appearance" appearanceState)
         (D.field "battery" (D.nullable batteryState))
         (D.field "health" systemHealth)
+        (D.field "resources" resourcesState)
         (D.field "capabilities" capabilities)
 
 
 liveState : Decoder LiveState
 liveState =
-    D.map4 LiveState
+    D.map5 LiveState
         (D.field "asus" (D.nullable asusState))
         (D.field "display" displayState)
         (D.field "battery" (D.nullable batteryState))
         (D.field "health" systemHealth)
+        (D.field "resources" resourcesState)
 
 
 systemHealth : Decoder SystemHealth
@@ -33,6 +35,33 @@ systemHealth =
         (D.field "gpu_temp" (D.nullable D.float))
         (D.field "fan_rpm" (D.nullable D.int))
         (D.field "power_watts" (D.nullable D.float))
+
+
+resourcesState : Decoder ResourcesState
+resourcesState =
+    D.map2 ResourcesState
+        (D.field "memory" (D.nullable memoryState))
+        (D.field "storage" (D.list storageVolume))
+
+
+memoryState : Decoder MemoryState
+memoryState =
+    D.map5 MemoryState
+        (D.field "total_bytes" D.int)
+        (D.field "used_bytes" D.int)
+        (D.field "available_bytes" D.int)
+        (D.field "swap_total_bytes" D.int)
+        (D.field "swap_used_bytes" D.int)
+
+
+storageVolume : Decoder StorageVolume
+storageVolume =
+    D.map5 StorageVolume
+        (D.field "name" D.string)
+        (D.field "mount" D.string)
+        (D.field "total_bytes" D.int)
+        (D.field "used_bytes" D.int)
+        (D.field "free_bytes" D.int)
 
 
 systemInfo : Decoder SystemInfo

@@ -479,6 +479,7 @@ viewSidebar model =
             , sideNavButton model.page Appearance "display" "Display"
             , sideNavAnchor "keyboard" "Lighting" "keyboard"
             , sideNavAnchor "battery" "Battery" "battery"
+            , sideNavAnchor "storage" "Resources" "resources"
             , sideNavAnchor "gpu" "GPU Mode" "gpu"
             , sideNavButton model.page Presets "presets" "Presets"
             ]
@@ -518,6 +519,8 @@ sidebarStatus model =
                 , sideHealthMetric "GPU" (tempText snapshot.health.gpuTemp)
                 , sideHealthMetric "Fan" (rpmText snapshot.health.fanRpm)
                 , sideHealthMetric "Power" (powerText snapshot.health.powerWatts)
+                , sideHealthMetric "RAM" (memoryPercentText snapshot.resources.memory)
+                , sideHealthMetric "Disk" (storagePercentText snapshot.resources.storage)
                 ]
             , div [ class "side-divider" ] []
             , div [ class "side-status" ]
@@ -695,6 +698,8 @@ viewOverview model snapshot =
                 [ Html.Lazy.lazy profileCard snapshot.asus ]
             , div [ id "battery", class "anchor" ]
                 [ Html.Lazy.lazy batteryCard snapshot.battery ]
+            , div [ id "resources", class "anchor" ]
+                [ Html.Lazy.lazy resourcesCard snapshot.resources ]
             , Html.Lazy.lazy2 healthCard snapshot.health model.healthHistory
             , div [ id "charge", class "anchor" ]
                 [ Html.Lazy.lazy chargeCard snapshot.asus ]
@@ -811,6 +816,144 @@ powerText maybePower =
 
         Nothing ->
             "—"
+
+
+resourcesCard : ResourcesState -> Html Msg
+resourcesCard resources =
+    card "Memory & storage"
+        (memoryBlock resources.memory ++ storageBlocks resources.storage)
+
+
+memoryBlock : Maybe MemoryState -> List (Html Msg)
+memoryBlock maybeMemory =
+    case maybeMemory of
+        Nothing ->
+            [ div [ class "resource-empty" ] [ text "Memory information unavailable" ] ]
+
+        Just memory ->
+            [ div [ class "resource-block" ]
+                [ div [ class "resource-head" ]
+                    [ span [ class "resource-name" ] [ text "Memory" ]
+                    , span [ class "resource-value" ]
+                        [ text
+                            (formatBytes memory.usedBytes
+                                ++ " / "
+                                ++ formatBytes memory.totalBytes
+                            )
+                        ]
+                    ]
+                , resourceMeter "memory" (resourcePercent memory.usedBytes memory.totalBytes)
+                , div [ class "resource-meta" ]
+                    [ span [] [ text (formatBytes memory.availableBytes ++ " available") ]
+                    , if memory.swapTotalBytes > 0 then
+                        span []
+                            [ text
+                                ("Swap "
+                                    ++ formatBytes memory.swapUsedBytes
+                                    ++ " / "
+                                    ++ formatBytes memory.swapTotalBytes
+                                )
+                            ]
+
+                      else
+                        text ""
+                    ]
+                ]
+            ]
+
+
+storageBlocks : List StorageVolume -> List (Html Msg)
+storageBlocks volumes =
+    if List.isEmpty volumes then
+        [ div [ class "resource-empty" ] [ text "Storage information unavailable" ] ]
+
+    else
+        List.map storageBlock volumes
+
+
+storageBlock : StorageVolume -> Html Msg
+storageBlock volume =
+    div [ class "resource-block" ]
+        [ div [ class "resource-head" ]
+            [ div [ class "resource-title" ]
+                [ span [ class "resource-name" ] [ text volume.name ]
+                , span [ class "resource-mount" ] [ text volume.mount ]
+                ]
+            , span [ class "resource-value" ]
+                [ text
+                    (formatBytes volume.usedBytes
+                        ++ " / "
+                        ++ formatBytes volume.totalBytes
+                    )
+                ]
+            ]
+        , resourceMeter "storage" (resourcePercent volume.usedBytes volume.totalBytes)
+        , div [ class "resource-meta" ]
+            [ span [] [ text (formatBytes volume.freeBytes ++ " free") ] ]
+        ]
+
+
+resourceMeter : String -> Int -> Html Msg
+resourceMeter tone percent =
+    div [ class "resource-track" ]
+        [ div
+            [ class ("resource-fill " ++ tone)
+            , style "width" (String.fromInt (clamp 0 100 percent) ++ "%")
+            ]
+            []
+        ]
+
+
+resourcePercent : Int -> Int -> Int
+resourcePercent used total =
+    if total <= 0 then
+        0
+
+    else
+        round (toFloat used / toFloat total * 100)
+
+
+formatBytes : Int -> String
+formatBytes bytes =
+    let
+        gib =
+            toFloat bytes / 1073741824
+    in
+    if gib >= 1 then
+        String.fromFloat (toFloat (round (gib * 10)) / 10) ++ " GB"
+
+    else
+        String.fromInt (round (toFloat bytes / 1048576)) ++ " MB"
+
+
+memoryPercentText : Maybe MemoryState -> String
+memoryPercentText maybeMemory =
+    case maybeMemory of
+        Just memory ->
+            String.fromInt (resourcePercent memory.usedBytes memory.totalBytes) ++ "%"
+
+        Nothing ->
+            "—"
+
+
+storagePercentText : List StorageVolume -> String
+storagePercentText volumes =
+    case rootVolume volumes of
+        Just volume ->
+            String.fromInt (resourcePercent volume.usedBytes volume.totalBytes) ++ "%"
+
+        Nothing ->
+            "—"
+
+
+rootVolume : List StorageVolume -> Maybe StorageVolume
+rootVolume volumes =
+    case List.filter (\volume -> volume.mount == "/") volumes of
+        volume :: _ ->
+            Just volume
+
+        [] ->
+            List.head volumes
 
 
 viewPresets : Model -> Snapshot -> Html Msg
@@ -1863,6 +2006,9 @@ iconPaths name =
         "battery" ->
             [ "M4 8h13v8H4z", "M17 10h2.5v4H17z", "M7 11v2", "M10 11v2", "M13 11v2" ]
 
+        "storage" ->
+            [ "M4 5h16v6H4z", "M4 13h16v6H4z", "M8 8h.01", "M8 16h.01" ]
+
         "gpu" ->
             [ "M7 7h10v10H7z"
             , "M10 10h4v4h-4z"
@@ -2083,6 +2229,7 @@ mergeLiveState live model =
                             , display = live.display
                             , battery = live.battery
                             , health = live.health
+                            , resources = live.resources
                             , capabilities = capabilities
                         }
             }

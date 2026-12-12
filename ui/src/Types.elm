@@ -7,6 +7,7 @@ type alias Snapshot =
     , appearance : AppearanceState
     , battery : Maybe BatteryState
     , health : SystemHealth
+    , resources : ResourcesState
     , capabilities : Capabilities
     }
 
@@ -17,11 +18,33 @@ type alias SystemHealth =
     , powerWatts : Maybe Float
     }
 
+type alias ResourcesState =
+    { memory : Maybe MemoryState
+    , storage : List StorageVolume
+    }
+
+type alias MemoryState =
+    { totalBytes : Int
+    , usedBytes : Int
+    , availableBytes : Int
+    , swapTotalBytes : Int
+    , swapUsedBytes : Int
+    }
+
+type alias StorageVolume =
+    { name : String
+    , mount : String
+    , totalBytes : Int
+    , usedBytes : Int
+    , freeBytes : Int
+    }
+
 type alias LiveState =
     { asus : Maybe AsusState
     , display : DisplayState
     , battery : Maybe BatteryState
     , health : SystemHealth
+    , resources : ResourcesState
     }
 
 type alias SystemInfo =
