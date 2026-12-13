@@ -6,7 +6,7 @@ Reviewed every tracked source/tooling file:
 
 - Rust: `src-tauri/src/main.rs`, `lib.rs`, `commands.rs`, `error.rs`, `model.rs`, `providers/{dbus,asus,display,appearance,system,mod}.rs`
 - Elm: `ui/src/{Main,Types,Decode,Api}.elm`
-- Bridge/UI: `ui/bridge.js`, `ui/index.html`, `ui/styles.css`, `ui/elm.json`, `ui/assets/tuf-badge.svg`
+- Bridge/UI: `ui/bridge.js`, `ui/index.html`, `ui/styles.css`, `ui/elm.json`, `ui/assets/tuf-gaming.svg`, `ui/assets/tuf-mark.svg`
 - Tooling/config: `scripts/*.sh`, `scripts/make-icon.py`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/capabilities/default.json`
 - Docs: `README.md`, `PLAN.md`
 
@@ -483,12 +483,14 @@ state polling. Findings from reviewing those additions:
 | --- | --- | --- |
 | Battery meter | The segmented bar was filled from battery **health** instead of charge level, so an 83% battery appeared full. | **FIXED** — the smooth meter now uses `capacity` and shows health/cycles separately. |
 | Icons | Sidebar and preset icons were rendered with `Html.node "svg"`, which creates HTML nodes without the SVG namespace, so they were invisible. | **FIXED** — added `elm/svg` and real `Svg.svg`/`Svg.path` nodes. |
-| Typography | The UI fell back to system fonts, so headings lacked a consistent voice. | **FIXED** — bundled Barlow and Barlow Condensed (SIL OFL) for body and display text. |
+| Typography | The UI fell back to system fonts, so headings lacked a consistent voice. | **FIXED** — bundled IBM Plex Sans (SIL OFL) at 400/500/600/700. |
 | Sidebar | “Display & Appearance” wrapped to two lines; glyph icons were inconsistent. | **FIXED** — shorter one-line labels, inline SVG icons, a grouped health panel, and a clearer active state. |
 | Keyboard controls | Speed/Direction/Brightness sat below the large colour editor. | **FIXED** — the frequently used controls now come before colour calibration. |
 | Presets page | Preset cards were text-only and the Apply buttons stretched across wide cards. | **FIXED** — mode icons, structured effect lists, and compact outlined actions. |
 | Colour editor | A 62 px solid colour block dominated the card. | **FIXED** — replaced with a slim colour strip, tighter tabs, and round swatches. |
 | Motion | No reduced-motion handling. | **FIXED** — page fade and transitions are disabled under `prefers-reduced-motion`. |
+| Decorative noise | Pulsing live dot, side-tab stripes, glows, gradient overlays, uppercase micro-labels, and striped placeholders read as template-generated filler. | **FIXED** — removed the pulse, stripe, and glow effects; flat cards and sentence-case labels; Impeccable reports zero findings. |
+| Branding | The sidebar used a made-up badge and the launcher icon matched it. | **FIXED** — the sidebar and app icon now use paths from the official TUF Gaming wordmark. |
 
 ## Resource telemetry
 

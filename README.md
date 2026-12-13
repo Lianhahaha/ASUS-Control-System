@@ -20,13 +20,14 @@ click time.
 
 ## Design
 
-A TUF-inspired dark shell: gold accent rail, a stylized TUF badge, condensed
-Barlow typography, inline SVG icons, segmented profile and charge controls, a
-smooth battery meter, a hardware-service grid, and an illuminated keyboard
-preview that follows the active RGB colour.
+A calm, dark utility shell with a single gold accent: the TUF Gaming wordmark,
+IBM Plex Sans typography, inline SVG icons, flat bordered cards, segmented
+profile and charge controls, a smooth battery meter, a hardware-service grid,
+and an illuminated keyboard preview that follows the active RGB colour.
 
-The TUF badge is a stylized recreation for this interface. ASUS and TUF are
-trademarks of ASUSTeK Computer Inc.; this project is not affiliated with ASUS.
+The TUF Gaming wordmark identifies the hardware this tool targets. ASUS and TUF
+are trademarks of ASUSTeK Computer Inc.; this project is not affiliated with
+ASUS.
 
 ---
 
