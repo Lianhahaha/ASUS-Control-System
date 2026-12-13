@@ -467,11 +467,8 @@ viewSidebar : Model -> Html Msg
 viewSidebar model =
     aside [ class "sidebar" ]
         [ div [ class "brand" ]
-            [ img [ src "assets/tuf-badge.svg", alt "ASUS TUF", class "tuf-badge" ] []
-            , div []
-                [ div [ class "brand-name" ] [ text "ASUS TUF" ]
-                , div [ class "brand-sub" ] [ text "System Control" ]
-                ]
+            [ img [ src "assets/tuf-gaming.svg", alt "TUF Gaming", class "tuf-logo" ] []
+            , div [ class "brand-sub" ] [ text "System Control" ]
             ]
         , nav [ class "side-nav" ]
             [ div [ class "nav-label" ] [ text "Control" ]
@@ -569,16 +566,11 @@ viewPageHeader : Model -> Html Msg
 viewPageHeader model =
     header [ class "page-head" ]
         [ div [ class "page-intro" ]
-            [ div [ class "eyebrow" ] [ text "TUF command center" ]
-            , h1 [] [ text (pageTitle model.page) ]
+            [ h1 [] [ text (pageTitle model.page) ]
             , p [ class "subtitle" ] [ text (pageSubtitle model.page) ]
             ]
         , div [ class "actions" ]
-            [ div [ class "live-pill" ]
-                [ span [ class "pulse" ] []
-                , text "Live sync"
-                ]
-            , if model.busy then
+            [ if model.busy then
                 span [ class "busy" ] [ text "Applying" ]
 
               else
