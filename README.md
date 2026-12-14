@@ -49,11 +49,13 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
 
 - **Keyboard RGB** — effect, brightness, speed, direction, colour swatches, and
   R/G/B sliders, with a **3D model of the TUF A15 keyboard** that plays the
-  running effect. Drag it to turn it; keys you type go down on the model. Only
+  running effect. Drag it to turn it and scroll to zoom; keys you type go down on the model. Only
   the settings the effect responds to are shown.
 - **Display & Appearance** — refresh rate, resolution, scale, screen
-  brightness, desktop wallpaper, lock-screen wallpaper, global theme, colour
-  scheme, Plasma style, icons, cursors, and night light.
+  brightness, desktop wallpaper, lock-screen wallpaper, and night light.
+- **Themes** — five colour themes and six accents for the app itself, remembered
+  between launches, plus KDE's global theme, colour scheme, Plasma style, icons,
+  and cursor.
 - **Modes & profile automation** — switch to Gaming, Battery, or Silent from a
   table that shows what each one changes, plus separate profile choices for
   plugged in and on battery.
@@ -72,7 +74,7 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
 - **System** — model, kernel, daemon version, and service status.
 - **Capability-driven UI** — probe the machine at startup and render only what
   actually works.
-- **Keyboard shortcuts** — `Ctrl+1` to `Ctrl+7` open the pages in sidebar order;
+- **Keyboard shortcuts** — `Ctrl+1` to `Ctrl+8` open the pages in sidebar order;
   `Ctrl+O` opens Overview and `Ctrl+D` opens Display.
 - **Live slider path** — brightness and RGB writes reuse a cached D-Bus
   connection and metadata, so a drag is one round trip per input event instead

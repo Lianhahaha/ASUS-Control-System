@@ -27,6 +27,7 @@
 
 .brand img {
   width: 36px;
+  filter: var(--logo);
 }
 
 .rail nav {
@@ -67,7 +68,7 @@
 }
 
 .rail nav button[aria-current="page"] svg {
-  color: var(--gold);
+  color: var(--accent);
 }
 
 .content {
@@ -144,7 +145,7 @@
 }
 
 .message.error p {
-  color: oklch(0.86 0.03 25);
+  color: var(--bad-ink);
 }
 
 .message .button.quiet {

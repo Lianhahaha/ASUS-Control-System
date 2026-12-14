@@ -19,12 +19,14 @@ import Page.Keyboard
 import Page.Overview
 import Page.Performance
 import Page.System
+import Page.Themes
 import Task
+import Theme
 import Types exposing (..)
 
 
-init : () -> ( Model, Cmd Msg )
-init _ =
+init : Json.Value -> ( Model, Cmd Msg )
+init savedLook =
     ( { state = Loading
       , busy = True
       , error = Nothing
@@ -33,6 +35,7 @@ init _ =
       , healthHistory = []
       , hoveredSample = Nothing
       , wallpaperTarget = DesktopWallpaper
+      , look = Result.withDefault Theme.default (Json.decodeValue Theme.decoder savedLook)
       }
     , Api.requestSnapshot
     )
@@ -160,6 +163,9 @@ update msg model =
 
         SetCursorTheme name ->
             ( { model | busy = True, error = Nothing }, Api.setCursorTheme name )
+
+        SetLook look ->
+            ( { model | look = look }, Api.setLook look )
 
         SetNightLight enabled temperature ->
             let
@@ -338,7 +344,7 @@ subscriptions _ =
         ]
 
 
-{-| Ctrl+1 to Ctrl+7 open the pages in sidebar order. Ctrl+O and Ctrl+D stay as
+{-| Ctrl+1 to Ctrl+8 open the pages in sidebar order. Ctrl+O and Ctrl+D stay as
 shortcuts for Overview and Display.
 -}
 keyDecoder : Json.Decoder Msg
@@ -372,7 +378,7 @@ pageForKey key =
                 |> Maybe.map .page
 
 
-main : Program () Model Msg
+main : Program Json.Value Model Msg
 main =
     Browser.element
         { init = init
@@ -397,6 +403,7 @@ pages =
     , Entry Keyboard "Keyboard" Icon.Keyboard
     , Entry Display "Display" Icon.Monitor
     , Entry Appearance "Appearance" Icon.Picture
+    , Entry Themes "Themes" Icon.Palette
     , Entry Battery "Battery" Icon.Battery
     , Entry System "System" Icon.Chip
     ]
@@ -519,6 +526,9 @@ pageBody model snapshot =
 
         Appearance ->
             Page.Appearance.view model snapshot
+
+        Themes ->
+            Page.Themes.view model snapshot
 
         Battery ->
             Page.Battery.view snapshot

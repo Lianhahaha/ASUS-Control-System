@@ -17,6 +17,7 @@ port module Api exposing
     , setIconTheme
     , setLockWallpaper
     , setLookandfeel
+    , setLook
     , setNightLight
     , setNightLightLive
     , setProfile
@@ -29,6 +30,7 @@ port module Api exposing
 
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Theme exposing (Look)
 import Types exposing (AuraRequest, WallpaperTarget(..))
 
 
@@ -235,6 +237,21 @@ setCursorTheme name =
         (Encode.object
             [ ( "kind", Encode.string "setCursorTheme" )
             , ( "name", Encode.string name )
+            ]
+        )
+
+
+setLook : Look -> Cmd msg
+setLook look =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setLook" )
+            , ( "look"
+              , Encode.object
+                    [ ( "colours", Encode.string look.colours )
+                    , ( "accent", Encode.string look.accent )
+                    ]
+              )
             ]
         )
 

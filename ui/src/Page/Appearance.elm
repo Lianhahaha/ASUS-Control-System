@@ -23,7 +23,6 @@ view model snapshot =
             Nothing ->
                 text ""
         , lazy2 wallpaper model.wallpaperTarget appearance
-        , Ui.section "Theme" (themes appearance)
         ]
 
 
@@ -139,30 +138,3 @@ tile target current item =
                 div [ class "tile-none" ] []
         , span [] [ text item.name ]
         ]
-
-
-themes : AppearanceState -> List (Html Msg)
-themes appearance =
-    let
-        named =
-            List.map (\item -> ( item.id, item.name ))
-
-        plain =
-            List.map (\item -> ( item, item ))
-    in
-    [ Ui.field "Global theme"
-        "May also reset your panel layout"
-        [ Ui.select "Global theme" appearance.currentLookandfeel (named appearance.lookandfeel) SetLookandfeel ]
-    , Ui.field "Colour scheme"
-        ""
-        [ Ui.select "Colour scheme" appearance.currentColorScheme (plain appearance.colorSchemes) SetColorScheme ]
-    , Ui.field "Plasma style"
-        ""
-        [ Ui.select "Plasma style" appearance.currentDesktopTheme (plain appearance.desktopThemes) SetDesktopTheme ]
-    , Ui.field "Icons"
-        ""
-        [ Ui.select "Icons" appearance.currentIconTheme (plain appearance.iconThemes) SetIconTheme ]
-    , Ui.field "Cursor"
-        ""
-        [ Ui.select "Cursor" appearance.currentCursorTheme (named appearance.cursorThemes) SetCursorTheme ]
-    ]

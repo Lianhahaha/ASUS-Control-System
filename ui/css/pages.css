@@ -86,7 +86,7 @@
 }
 
 .modes-active {
-  color: var(--gold);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -393,7 +393,7 @@
 .surface[aria-pressed="true"] .surface-none,
 .tile[aria-pressed="true"] img,
 .tile[aria-pressed="true"] .tile-none {
-  box-shadow: 0 0 0 3px var(--ground), 0 0 0 5px var(--gold);
+  box-shadow: 0 0 0 3px var(--ground), 0 0 0 5px var(--accent);
 }
 
 .surface-name {
@@ -413,6 +413,77 @@
 .surface:hover,
 .tile:hover > span {
   color: var(--ink);
+}
+
+/* Themes */
+
+.looks {
+  --outside: var(--ground);
+  display: grid;
+  margin: var(--s4) 0;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--s4);
+}
+
+.look {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-weight: 550;
+  text-align: left;
+}
+
+.look:hover,
+.look[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.look[aria-pressed="true"] .look-window {
+  box-shadow: 0 0 0 3px var(--outside), 0 0 0 5px var(--accent);
+}
+
+/* A small drawing of this window in the theme's own colours. */
+.look-window {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  aspect-ratio: 16 / 10;
+  margin-bottom: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--ground);
+}
+
+.look-rail {
+  background: var(--rail);
+}
+
+.look-page {
+  display: grid;
+  gap: 8px;
+  align-content: center;
+  padding: 0 14%;
+}
+
+.look-page i {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--raised-hover);
+}
+
+.look-page i:first-child {
+  width: 60%;
+  background: var(--ink);
+}
+
+.look-page i:last-child {
+  width: 40%;
+  background: var(--accent);
+}
+
+.swatch[data-accent] {
+  background: var(--accent);
 }
 
 .library-bar {

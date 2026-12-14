@@ -185,11 +185,11 @@
     :host { display: block; position: relative; }
     canvas { display: none; width: 100%; height: 100%; border-radius: 10px; cursor: grab; touch-action: none; }
     canvas:active { cursor: grabbing; }
-    canvas:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     button { position: absolute; right: var(--s3); bottom: var(--s3); height: var(--control); padding: 0 var(--s4); border: 0;
       border-radius: var(--radius); background: var(--raised); color: var(--ink); font: inherit; font-weight: 550; }
     button:hover { background: var(--raised-hover); }
-    button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     button[hidden] { display: none; }
     :host(.ready) canvas { display: block; }
     :host(.ready) slot { display: none; }`;

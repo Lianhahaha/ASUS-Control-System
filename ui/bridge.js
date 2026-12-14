@@ -1,7 +1,24 @@
 (function () {
   "use strict";
 
-  const app = Elm.Main.init({ node: document.getElementById("app") });
+  // The app's own colours, kept between launches. See css/themes.css.
+  const LOOK = "look";
+
+  function savedLook() {
+    try {
+      return JSON.parse(localStorage.getItem(LOOK));
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function showLook(look) {
+    Object.assign(document.documentElement.dataset, look);
+  }
+
+  const look = savedLook();
+  showLook(look);
+  const app = Elm.Main.init({ node: document.getElementById("app"), flags: look });
   const tauri = window.__TAURI__;
 
   // The keyboard preview animates forever; stop repainting it when nobody is
@@ -56,6 +73,12 @@
   app.ports.fromElm.subscribe(async function (message) {
     try {
       if (!message || !message.kind) return;
+
+      if (message.kind === "setLook") {
+        showLook(message.look);
+        localStorage.setItem(LOOK, JSON.stringify(message.look));
+        return;
+      }
 
       if (message.kind !== "getSnapshot" && message.kind !== "getLiveState") {
         // Keep the 3s poll from overwriting an optimistic update or an

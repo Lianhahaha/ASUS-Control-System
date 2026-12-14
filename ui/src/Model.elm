@@ -8,6 +8,7 @@ hardware. The 3 s poll reconciles anything that changed outside the app.
 -}
 
 import Json.Decode as Json
+import Theme exposing (Look)
 import Types exposing (..)
 
 
@@ -20,6 +21,7 @@ type alias Model =
     , healthHistory : List HealthSample
     , hoveredSample : Maybe Int
     , wallpaperTarget : WallpaperTarget
+    , look : Look
     }
 
 
@@ -40,6 +42,7 @@ type Page
     | Keyboard
     | Display
     | Appearance
+    | Themes
     | Battery
     | System
 
@@ -64,6 +67,7 @@ type Msg
     | SetDesktopTheme String
     | SetIconTheme String
     | SetCursorTheme String
+    | SetLook Look
     | SetNightLight Bool Int
     | SetDisplayMode String String
     | SetDisplayScale String Float

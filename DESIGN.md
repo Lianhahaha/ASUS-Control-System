@@ -15,15 +15,19 @@ below serves that.
 
 ## Colour
 
-Tokens are in `ui/css/tokens.css`.
+Colours are in `ui/css/themes.css`, everything else in `ui/css/tokens.css`. Use
+the tokens, never a literal colour, or the control breaks in the other themes.
 
-- The greens are a TUF chassis: `--rail` for the sidebar, `--ground` for the
+- The default greens are a TUF chassis: `--rail` for the sidebar, `--ground` for the
   page, `--well` for recessed areas, `--raised` for things you can press.
-- `--gold` is TUF's accent colour and means "this is on". Don't use it for
+- `--accent` (TUF gold unless changed) means "this is on". Don't use it for
   decoration or for buttons that aren't a current state.
 - `--good`, `--warn` and `--bad` are for state only.
 - `--series-cpu` and `--series-gpu` are for the chart only, and were checked for
   colour-blind separation.
+
+- A dark theme is a hue, a tint strength and a lightness drop; the other colours
+  follow. Add its line there and its name to `ui/src/Theme.elm`.
 
 ## Type
 
@@ -49,7 +53,7 @@ The one expressive element: a model of the TUF A15 (FA506) deck you can turn.
 ## Logo
 
 `ui/assets/tuf-mark.svg` is the only source. `scripts/make-icon.py` renders the
-app icons from it. Keep it in its own light grey; don't tint it gold.
+app icons from it. Keep it in its own light grey (dark grey on the Light theme); don't tint it.
 
 ## Words
 

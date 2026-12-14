@@ -1,0 +1,93 @@
+/* App themes. `data-colours` and `data-accent` sit on <html>; the names match
+   ui/src/Theme.elm. A theme is a hue, how strongly the greys are tinted with it,
+   and how far the dark steps drop. Every other colour is worked out from those,
+   so a new dark theme is one line.
+
+   The same attributes on any other element restyle just that element, which is
+   how the Themes page draws its previews. */
+
+:root,
+[data-colours="tuf"] { --hue: 155; --tint: 1; --drop: 0; }
+[data-colours="graphite"] { --hue: 260; --tint: 0.22; --drop: 0; }
+[data-colours="midnight"] { --hue: 262; --tint: 1.7; --drop: 0.01; }
+[data-colours="black"] { --hue: 260; --tint: 0.15; --drop: 0.1; }
+[data-colours="light"] { --hue: 155; --tint: 0.5; --drop: 0; }
+
+:root,
+[data-accent="gold"] { --al: 0.81; --ac: 0.12; --ah: 78; }
+[data-accent="orange"] { --al: 0.76; --ac: 0.15; --ah: 50; }
+[data-accent="red"] { --al: 0.72; --ac: 0.17; --ah: 25; }
+[data-accent="green"] { --al: 0.8; --ac: 0.15; --ah: 150; }
+[data-accent="blue"] { --al: 0.76; --ac: 0.12; --ah: 240; }
+[data-accent="violet"] { --al: 0.76; --ac: 0.13; --ah: 300; }
+
+:root,
+[data-colours] {
+  color-scheme: dark;
+
+  --rail: oklch(calc(0.27 - var(--drop)) calc(0.022 * var(--tint)) var(--hue));
+  --ground: oklch(calc(0.215 - var(--drop)) calc(0.014 * var(--tint)) var(--hue));
+  --well: oklch(calc(0.175 - var(--drop)) calc(0.012 * var(--tint)) var(--hue));
+  --raised: oklch(calc(0.3 - var(--drop)) calc(0.02 * var(--tint)) var(--hue));
+  --raised-hover: oklch(calc(0.35 - var(--drop)) calc(0.024 * var(--tint)) var(--hue));
+  --line: oklch(calc(0.31 - var(--drop)) calc(0.018 * var(--tint)) var(--hue));
+  --line-strong: oklch(0.56 calc(0.022 * var(--tint)) var(--hue));
+
+  --ink: oklch(0.95 0.008 110);
+  --ink-2: oklch(0.77 calc(0.016 * var(--tint)) var(--hue));
+
+  --good: oklch(0.78 0.14 150);
+  --warn: oklch(0.83 0.13 85);
+  --bad: oklch(0.74 0.14 25);
+  --bad-ground: oklch(0.29 0.055 25);
+  --bad-ink: oklch(0.86 0.03 25);
+
+  /* Chart series, checked for colour-blind separation on --ground. */
+  --series-cpu: #c98500;
+  --series-gpu: #3987e5;
+
+  --logo: none;
+}
+
+:root,
+[data-colours],
+[data-accent] {
+  --accent: oklch(var(--al) var(--ac) var(--ah));
+  --accent-hover: oklch(calc(var(--al) + 0.05) var(--ac) var(--ah));
+  --on-accent: oklch(0.21 0.03 var(--ah));
+}
+
+[data-colours="light"] {
+  color-scheme: light;
+
+  --rail: oklch(0.925 calc(0.022 * var(--tint)) var(--hue));
+  --ground: oklch(0.98 calc(0.008 * var(--tint)) var(--hue));
+  --well: oklch(0.935 calc(0.014 * var(--tint)) var(--hue));
+  --raised: oklch(0.91 calc(0.018 * var(--tint)) var(--hue));
+  --raised-hover: oklch(0.87 calc(0.022 * var(--tint)) var(--hue));
+  --line: oklch(0.89 calc(0.016 * var(--tint)) var(--hue));
+  --line-strong: oklch(0.6 calc(0.022 * var(--tint)) var(--hue));
+
+  --ink: oklch(0.24 calc(0.02 * var(--tint)) var(--hue));
+  --ink-2: oklch(0.45 calc(0.02 * var(--tint)) var(--hue));
+
+  --good: oklch(0.5 0.13 150);
+  --warn: oklch(0.56 0.12 70);
+  --bad: oklch(0.54 0.18 25);
+  --bad-ground: oklch(0.93 0.035 25);
+  --bad-ink: oklch(0.4 0.08 25);
+
+  --series-cpu: #b87900;
+  --series-gpu: #2a74cf;
+
+  /* The emblem is light grey for dark rails. */
+  --logo: brightness(0.35);
+}
+
+/* Accents carry text and thin lines, so on light they have to be deeper. */
+[data-colours="light"],
+[data-colours="light"] [data-accent] {
+  --accent: oklch(0.52 var(--ac) var(--ah));
+  --accent-hover: oklch(0.46 var(--ac) var(--ah));
+  --on-accent: oklch(0.99 0.01 var(--ah));
+}

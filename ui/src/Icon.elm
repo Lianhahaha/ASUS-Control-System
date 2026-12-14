@@ -15,6 +15,7 @@ type Icon
     | Keyboard
     | Monitor
     | Picture
+    | Palette
     | Battery
     | Chip
     | Refresh
@@ -53,6 +54,9 @@ path icon =
 
         Picture ->
             "M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 8.8h.01"
+
+        Palette ->
+            "M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2-1 1.6-2.2-.5-1.6.4-2.8 2-2.8h2.2c1.6 0 2.7-1.2 2.7-3.2 0-5-3.8-8.8-8.5-8.8zM7.5 12h.01M9.5 8h.01M14.5 8h.01"
 
         Battery ->
             "M3 8h15v8H3zM21 11v2M6.5 11v2M10 11v2"
