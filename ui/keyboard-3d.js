@@ -365,8 +365,10 @@
       });
 
       const effect = this.getAttribute("effect");
-      const playing = effect !== "static" && level > 0 && !reducedMotion.matches &&
-        document.hasFocus() && document.visibilityState === "visible";
+      // Plays under reduced motion too: it shows what the keyboard itself is
+      // doing, and a still picture of Rainbow Cycle is just a wrong colour.
+      const playing = effect !== "static" && level > 0 && document.hasFocus() &&
+        document.visibilityState === "visible";
       if (playing) this.clock += step;
 
       this.draw(effect);

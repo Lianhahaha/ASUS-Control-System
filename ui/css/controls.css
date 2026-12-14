@@ -248,8 +248,9 @@
   background: var(--ink-2);
 }
 
+/* The lighting preview is exempt: its motion is the setting being shown. */
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not(.keyboard-light),
   *::before,
   *::after {
     animation: none !important;
