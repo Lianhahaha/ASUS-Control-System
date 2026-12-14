@@ -27,6 +27,8 @@ init _ =
       , page = Overview
       , swipeStart = Nothing
       , healthHistory = []
+      , hoveredSample = Nothing
+      , wallpaperTarget = DesktopWallpaper
       }
     , Api.requestSnapshot
     )
@@ -298,6 +300,27 @@ update msg model =
 
         CycleEffect direction ->
             cycleEffect direction model
+
+        HoverSample sample ->
+            ( { model | hoveredSample = sample }, Cmd.none )
+
+        ChooseWallpaperTarget target ->
+            ( { model | wallpaperTarget = target }, Cmd.none )
+
+        DragNightLight raw ->
+            -- Writing Night Color reconfigures KWin, so only move the slider
+            -- here; LiveNightLight writes the value on release.
+            case ( model.state, String.toInt raw ) of
+                ( Ready snapshot, Just temperature ) ->
+                    ( updateNightLight snapshot.appearance.nightLight.enabled temperature model
+                    , Cmd.none
+                    )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        DismissError ->
+            ( { model | error = Nothing }, Cmd.none )
 
         NoOp ->
             ( model, Cmd.none )

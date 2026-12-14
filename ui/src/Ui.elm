@@ -92,7 +92,10 @@ switch name isOn onToggle =
         []
 
 
-{-| `track` replaces the filled track with a CSS background, for colour and
+{-| `onDrag` fires for every step. Give `onRelease` as well when writing the
+value is too slow to repeat during a drag.
+
+`track` replaces the filled track with a CSS background, for colour and
 temperature sliders. Leave it "" for a plain filled track.
 -}
 slider :
@@ -103,7 +106,8 @@ slider :
     , current : Int
     , label : String
     , track : String
-    , onChange : String -> msg
+    , onDrag : String -> msg
+    , onRelease : Maybe (String -> msg)
     }
     -> Html msg
 slider config =
@@ -120,7 +124,7 @@ slider config =
     in
     div [ class "slider" ]
         [ input
-            [ A.type_ "range"
+            ([ A.type_ "range"
             , A.min (String.fromInt config.min)
             , A.max (String.fromInt config.max)
             , A.step (String.fromInt config.step)
@@ -128,8 +132,16 @@ slider config =
             , attribute "aria-label" config.name
             , attribute "aria-valuetext" config.label
             , attribute "style" ("--fill:" ++ String.fromInt fill ++ "%" ++ track)
-            , onInput config.onChange
+            , onInput config.onDrag
             ]
+                ++ (case config.onRelease of
+                        Just toMsg ->
+                            [ on "change" (Json.map toMsg targetValue) ]
+
+                        Nothing ->
+                            []
+                   )
+            )
             []
         , output [] [ text config.label ]
         ]

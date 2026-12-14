@@ -19,6 +19,8 @@ type alias Model =
     , page : Page
     , swipeStart : Maybe Float
     , healthHistory : List HealthSample
+    , hoveredSample : Maybe Int
+    , wallpaperTarget : WallpaperTarget
     }
 
 
@@ -77,6 +79,10 @@ type Msg
     | SwipeEnd Float
     | SwipeCancel
     | CycleEffect Int
+    | HoverSample (Maybe Int)
+    | ChooseWallpaperTarget WallpaperTarget
+    | DragNightLight String
+    | DismissError
     | NoOp
 
 
