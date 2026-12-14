@@ -19,7 +19,7 @@ Tokens are in `ui/css/tokens.css`.
 
 - The greens are a TUF chassis: `--rail` for the sidebar, `--ground` for the
   page, `--well` for recessed areas, `--raised` for things you can press.
-- `--gold` comes from the wordmark and means "this is on". Don't use it for
+- `--gold` is TUF's accent colour and means "this is on". Don't use it for
   decoration or for buttons that aren't a current state.
 - `--good`, `--warn` and `--bad` are for state only.
 - `--series-cpu` and `--series-gpu` are for the chart only, and were checked for
@@ -32,10 +32,20 @@ semibold. Numbers are tabular so live readings don't jitter.
 
 ## The keyboard
 
-The preview is the one expressive element. `scripts/make-keyboard.py` draws two
-layers: the unlit caps, and a mask of everything the LEDs shine through. One
-coloured layer animates behind the mask, so every effect is a few lines of CSS.
-It pauses when the window loses focus.
+The one expressive element: a model of the TUF A15 (FA506) deck you can turn.
+
+- `scripts/make-keyboard.py` holds the measured layout and draws two
+  straight-down views: the unlit deck, and a mask of everything the LEDs shine
+  through. Change a key there, never in the generated files.
+- `ui/keyboard-3d.js` extrudes that layout, uses the drawings as textures, and
+  plays the running effect. No libraries.
+- It only redraws while something moves, and stops when the window loses focus.
+- Without WebGL 2 the same two drawings are stacked flat.
+
+## Logo
+
+`ui/assets/tuf-mark.svg` is the only source. `scripts/make-icon.py` renders the
+app icons from it. Keep it in its own light grey; don't tint it gold.
 
 ## Words
 

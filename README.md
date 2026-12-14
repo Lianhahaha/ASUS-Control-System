@@ -25,7 +25,7 @@ is currently on. Each sidebar item is its own page, each page is plain rows of
 settings, and the keyboard preview plays the effect that is actually running.
 The rules are in [`DESIGN.md`](DESIGN.md).
 
-The TUF Gaming wordmark identifies the hardware this tool targets. ASUS and TUF
+The TUF emblem identifies the hardware this tool targets. ASUS and TUF
 are trademarks of ASUSTeK Computer Inc.; this project is not affiliated with
 ASUS.
 
@@ -48,8 +48,9 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
 ## Features
 
 - **Keyboard RGB** — effect, brightness, speed, direction, colour swatches, and
-  R/G/B sliders, with a keyboard preview that plays the running effect. Only the
-  settings the effect responds to are shown.
+  R/G/B sliders, with a **3D model of the TUF A15 keyboard** that plays the
+  running effect. Drag it to turn it; keys you type go down on the model. Only
+  the settings the effect responds to are shown.
 - **Display & Appearance** — refresh rate, resolution, scale, screen
   brightness, desktop wallpaper, lock-screen wallpaper, global theme, colour
   scheme, Plasma style, icons, cursors, and night light.
@@ -132,6 +133,7 @@ ui/                 Elm frontend
   src/Page/         one module per page
   src/Ui.elm        shared controls
   css/              tokens, controls, shell, pages
+  keyboard-3d.js    WebGL keyboard model
   index.html        mount point
   bridge.js         small Tauri IPC bridge
 src-tauri/          Rust backend
@@ -146,8 +148,9 @@ scripts/            build, watch, install, icon, and keyboard artwork helpers
   Rust validates and executes it.
 - **One owner per setting.** `asusd` owns platform profiles; the app detects
   `power-profiles-daemon` and warns about the conflict.
-- **Elm, not JS/TS/React.** The UI is one enforced state machine. Only a small
-  generated artifact and a bridge at the webview boundary touch JavaScript.
+- **Elm, not JS/TS/React.** The UI is one enforced state machine. JavaScript is
+  limited to the bridge at the webview boundary and the keyboard model, which
+  Elm drives through attributes.
 
 ## Compatibility
 
