@@ -477,6 +477,20 @@ state polling. Findings from reviewing those additions:
 | Appearance sync | Theme/wallpaper/night-light changes made in System Settings are not part of the polled live state. | **OPEN** — appearance reads spawn subprocesses, so they remain manual-refresh. |
 | Health sources | Fan RPM comes from the `asus` hwmon; some models expose no fan sensor and show `—`. Power is the battery charge/discharge magnitude, not wall draw. | **DOCUMENTED** — the label says “Battery power”; missing values render as `—`. |
 
+## UI redesign (2026-12-14)
+
+The UI described in the polish pass below was replaced; see `DESIGN.md`.
+References to `ui/styles.css`, IBM Plex Sans, and view functions in `Main.elm`
+in earlier sections describe the previous version.
+
+| Finding | Change |
+| --- | --- |
+| Four of seven sidebar items scrolled Overview and never showed as selected. | Each item is a page. |
+| Rainbow effects previewed as one solid colour beside a colour editor they ignore. | The preview plays the effect; unused settings are hidden. |
+| Refresh replaced the whole page with a loading card. | The page stays visible while it reloads. |
+| Errors could not be dismissed. | The error message has a dismiss button. |
+| A battery that reports 0 cycles was shown as "0 cycles". | Shown as "Not reported". |
+
 ## UI polish pass
 
 | Area | Finding | Status |

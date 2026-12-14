@@ -20,10 +20,10 @@ click time.
 
 ## Design
 
-A calm, dark utility shell with a single gold accent: the TUF Gaming wordmark,
-IBM Plex Sans typography, inline SVG icons, flat bordered cards, segmented
-profile and charge controls, a smooth battery meter, a hardware-service grid,
-and an illuminated keyboard preview that follows the active RGB colour.
+A settings panel in the green-grey of a TUF chassis, with gold marking whatever
+is currently on. Each sidebar item is its own page, each page is plain rows of
+settings, and the keyboard preview plays the effect that is actually running.
+The rules are in [`DESIGN.md`](DESIGN.md).
 
 The TUF Gaming wordmark identifies the hardware this tool targets. ASUS and TUF
 are trademarks of ASUSTeK Computer Inc.; this project is not affiliated with
@@ -47,32 +47,32 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
 
 ## Features
 
-- **Keyboard RGB** — effect, colours, speed, direction, and brightness, with
-  three horizontal R/G/B sliders, quick colour presets, and a **3D keyboard
-  preview**. Swipe the keyboard left/right or use the arrows to cycle effects.
+- **Keyboard RGB** — effect, brightness, speed, direction, colour swatches, and
+  R/G/B sliders, with a keyboard preview that plays the running effect. Only the
+  settings the effect responds to are shown.
 - **Display & Appearance** — refresh rate, resolution, scale, screen
   brightness, desktop wallpaper, lock-screen wallpaper, global theme, colour
   scheme, Plasma style, icons, cursors, and night light.
-- **Presets & profile automation** — one-click Gaming / Battery / Silent
-  modes, plus separate profile choices for AC and battery power.
+- **Modes & profile automation** — switch to Gaming, Battery, or Silent from a
+  table that shows what each one changes, plus separate profile choices for
+  plugged in and on battery.
 - **Power & battery** — live performance-profile switching, kernel charge
   limit (60/80/100%), and battery health.
-- **System health** — CPU/GPU temperature with a rolling two-minute graph,
-  fan RPM, and battery power draw, refreshed in the background.
+- **System health** — CPU/GPU temperature with a two-minute chart, fan RPM, and
+  battery power draw, refreshed in the background.
 - **Memory & storage** — live RAM and swap usage, plus used/free space for
-  mounted volumes, with usage meters in the sidebar and overview.
+  mounted volumes.
 - **Live state sync** — external changes from Fn keys, `asusctl`, or KDE's
   brightness controls are polled back into the UI without needing a manual
   refresh.
 - **GPU** — current internal/hybrid/dGPU mode is reported; switching is
   explicitly read-only in this build because it requires a reboot.
-- **Overview** — model, kernel, daemon version, battery, profile, and the
-  capability report.
+- **Overview** — the controls you change most, the modes, and live readings.
+- **System** — model, kernel, daemon version, and service status.
 - **Capability-driven UI** — probe the machine at startup and render only what
   actually works.
-- **Quick tabs** — switch between **Overview** and **Display & Appearance**;
-  press `Ctrl+O` or `Ctrl+D` as a shortcut. Section links jump to Lighting,
-  Battery, GPU Mode, and Profiles.
+- **Keyboard shortcuts** — `Ctrl+1` to `Ctrl+7` open the pages in sidebar order;
+  `Ctrl+O` opens Overview and `Ctrl+D` opens Display.
 - **Live slider path** — brightness and RGB writes reuse a cached D-Bus
   connection and metadata, so a drag is one round trip per input event instead
   of reconnecting and re-discovering the display every time.
@@ -128,13 +128,16 @@ cargo tauri dev
 
 ```
 ui/                 Elm frontend
-  src/              Main, Types, Decode, Api
+  src/              Main (shell, update), Model, Types, Decode, Api
+  src/Page/         one module per page
+  src/Ui.elm        shared controls
+  css/              tokens, controls, shell, pages
   index.html        mount point
   bridge.js         small Tauri IPC bridge
 src-tauri/          Rust backend
   src/providers/    ASUS D-Bus, KDE display, system/battery
   src/commands.rs   typed IPC commands
-scripts/            build, watch, install, and icon helpers
+scripts/            build, watch, install, icon, and keyboard artwork helpers
 ```
 
 - **No root prompts.** Writes go through the running `asusd` D-Bus service,
