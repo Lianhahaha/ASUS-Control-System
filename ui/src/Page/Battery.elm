@@ -100,7 +100,36 @@ charge limit battery watts =
                 Nothing ->
                     text ""
             ]
+        , case aboveLimit limit battery of
+            Just percent ->
+                div [ class "cell-note" ]
+                    [ text
+                        ("Charging is paused because the battery is above your "
+                            ++ Format.percent percent
+                            ++ " limit. Unplug to bring it down; the limit doesn't drain the battery."
+                        )
+                    ]
+
+            Nothing ->
+                text ""
         ]
+
+
+{-| The limit only stops charging, so a battery that was already fuller stays
+there while plugged in. Returns the limit when that is what's happening.
+-}
+aboveLimit : Maybe Int -> BatteryState -> Maybe Int
+aboveLimit limit battery =
+    case limit of
+        Just percent ->
+            if battery.capacity > percent && List.member battery.status [ "Not charging", "Full" ] then
+                Just percent
+
+            else
+                Nothing
+
+        Nothing ->
+            Nothing
 
 
 draw : Maybe Float -> String

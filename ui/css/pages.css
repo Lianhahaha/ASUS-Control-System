@@ -555,6 +555,11 @@
   background: var(--ink);
 }
 
+.cell-note {
+  margin-top: var(--s3);
+  color: var(--ink-2);
+}
+
 /* System */
 
 .usage {
