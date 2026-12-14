@@ -1,0 +1,508 @@
+/* Overview */
+
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  gap: 56px;
+  align-items: start;
+}
+
+.readings {
+  padding: var(--s2) var(--s4);
+  border-radius: 10px;
+  background: var(--well);
+}
+
+.reading {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--s1) var(--s3);
+  align-items: baseline;
+  padding: 11px 0;
+}
+
+.reading + .reading {
+  border-top: 1px solid var(--line);
+}
+
+.reading dt {
+  color: var(--ink-2);
+}
+
+.reading-value {
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.reading-detail {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.reading-detail .meter {
+  margin: 2px 0 6px;
+}
+
+.modes {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.modes th,
+.modes td {
+  padding: 0 var(--s4) 0 0;
+  text-align: left;
+}
+
+.modes thead th {
+  height: 32px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.modes tbody tr {
+  height: 54px;
+  border-top: 1px solid var(--line);
+}
+
+.modes tbody th {
+  font-weight: 600;
+}
+
+.modes tbody td {
+  color: var(--ink-2);
+}
+
+.modes .modes-action {
+  width: 92px;
+  padding-right: 0;
+  text-align: right;
+}
+
+.modes-action .button {
+  color: var(--ink);
+}
+
+.modes-active {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.overview .field {
+  grid-template-columns: 190px minmax(0, 1fr);
+}
+
+/* Temperature chart */
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  margin-bottom: var(--s3);
+  color: var(--ink-2);
+}
+
+.chart-series,
+.chart-tip-row {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+}
+
+.chart-fan {
+  margin-left: auto;
+}
+
+.chart-key {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.chart-key.cpu {
+  background: var(--series-cpu);
+}
+
+.chart-key.gpu {
+  background: var(--series-gpu);
+}
+
+.chart-now {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.chart {
+  position: relative;
+  height: 200px;
+  margin-left: 42px;
+}
+
+.chart-grid {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--line);
+}
+
+.chart-grid span {
+  position: absolute;
+  right: 100%;
+  margin-right: 10px;
+  color: var(--ink-2);
+  font-size: 13px;
+  transform: translateY(-50%);
+}
+
+.chart-plot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.chart-plot polyline {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-plot .cpu {
+  stroke: var(--series-cpu);
+}
+
+.chart-plot .gpu {
+  stroke: var(--series-gpu);
+}
+
+.chart-hit {
+  position: absolute;
+  inset: 0;
+}
+
+.chart-hover {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line-strong);
+  pointer-events: none;
+}
+
+.chart-tip {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--ink-2);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.flip .chart-tip {
+  right: 10px;
+  left: auto;
+}
+
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  margin: var(--s2) 0 0 42px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+/* Keyboard: an unlit deck with one light layer showing through the legends,
+   the cap gaps and the translucent WASD caps. */
+
+.keyboard {
+  position: relative;
+  margin-bottom: var(--s5);
+  aspect-ratio: 1096 / 353;
+  background: url("../assets/keyboard-caps.svg") center / 100% 100% no-repeat;
+}
+
+/* A lit legend looks brighter than its colour value, hence the white. */
+.keyboard-light {
+  --lit1: color-mix(in oklab, var(--c1) 84%, white);
+  --lit2: color-mix(in oklab, var(--c2) 84%, white);
+  position: absolute;
+  inset: 0;
+  opacity: var(--level);
+  background-color: var(--lit1);
+  -webkit-mask: url("../assets/keyboard-light.svg") center / 100% 100% no-repeat;
+  mask: url("../assets/keyboard-light.svg") center / 100% 100% no-repeat;
+  transition: opacity 240ms var(--ease);
+}
+
+.keyboard-light.breathe {
+  animation: breathe var(--period) ease-in-out infinite;
+}
+
+.keyboard-light.pulse {
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+.keyboard-light.cycle {
+  background-color: #ff2020;
+  animation: cycle var(--period) linear infinite;
+}
+
+.keyboard-light.wave {
+  background: linear-gradient(
+      90deg,
+      #ff2020,
+      #ffd000,
+      #20e040,
+      #00d0ff,
+      #3040ff,
+      #e020ff,
+      #ff2020
+    )
+    0 0 / 200% 100%;
+  animation: wave var(--period) linear infinite;
+}
+
+.keyboard-light.reverse {
+  animation-direction: reverse;
+}
+
+/* bridge.js sets this while the window is in the background. */
+.window-idle .keyboard-light {
+  animation-play-state: paused;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    background-color: var(--lit1);
+  }
+  25%,
+  75% {
+    background-color: #000;
+  }
+  50% {
+    background-color: var(--lit2);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    background-color: #000;
+  }
+}
+
+@keyframes cycle {
+  16.6% {
+    background-color: #ffd000;
+  }
+  33.3% {
+    background-color: #20e040;
+  }
+  50% {
+    background-color: #00d0ff;
+  }
+  66.6% {
+    background-color: #3040ff;
+  }
+  83.3% {
+    background-color: #e020ff;
+  }
+}
+
+@keyframes wave {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.swatches {
+  display: flex;
+  gap: var(--s2);
+}
+
+.swatch {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+}
+
+.swatch:hover {
+  filter: brightness(1.12);
+}
+
+.swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--ground), 0 0 0 5px var(--ink);
+}
+
+/* Appearance */
+
+.surfaces {
+  display: grid;
+  margin-top: var(--s4);
+  grid-template-columns: repeat(2, minmax(0, 360px));
+  gap: var(--s4);
+}
+
+.surface,
+.tile {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.surface img,
+.surface-none,
+.tile img,
+.tile-none {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius);
+  background: var(--well);
+  object-fit: cover;
+}
+
+.surface-none {
+  display: grid;
+  place-items: center;
+  color: var(--ink-2);
+}
+
+.surface[aria-pressed="true"] img,
+.surface[aria-pressed="true"] .surface-none,
+.tile[aria-pressed="true"] img,
+.tile[aria-pressed="true"] .tile-none {
+  box-shadow: 0 0 0 3px var(--ground), 0 0 0 5px var(--gold);
+}
+
+.surface-name {
+  display: flex;
+  gap: var(--s3);
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 10px;
+  font-weight: 550;
+}
+
+.surface[aria-pressed="false"],
+.tile > span {
+  color: var(--ink-2);
+}
+
+.surface:hover,
+.tile:hover > span {
+  color: var(--ink);
+}
+
+.library-bar {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  margin: var(--s5) 0 var(--s4);
+}
+
+.library-count {
+  margin-left: auto;
+  color: var(--ink-2);
+}
+
+.library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: var(--s4) var(--s3);
+}
+
+.tile > span {
+  display: block;
+  overflow: hidden;
+  padding-top: 7px;
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Battery */
+
+.cell-head {
+  display: flex;
+  gap: var(--s3);
+  align-items: baseline;
+  color: var(--ink-2);
+}
+
+.cell-value {
+  color: var(--ink);
+  font-size: 27px;
+  font-weight: 650;
+  font-stretch: 112%;
+}
+
+.cell {
+  position: relative;
+  height: 22px;
+  margin-top: var(--s2);
+  border-radius: var(--radius);
+  background: var(--well);
+}
+
+.cell-fill {
+  height: 100%;
+  border-radius: var(--radius);
+  background: var(--good);
+}
+
+.cell-fill.low {
+  background: var(--bad);
+}
+
+.cell-limit {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 2px;
+  background: var(--ink);
+}
+
+/* System */
+
+.usage {
+  display: grid;
+  grid-template-columns: minmax(80px, 440px) 150px 1fr;
+  gap: var(--s5);
+  align-items: center;
+  width: 100%;
+}
+
+.unavailable {
+  color: var(--bad);
+}
+
+@media (max-width: 1180px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr) 216px;
+    gap: var(--s5);
+  }
+
+  .content {
+    padding-inline: var(--s5);
+  }
+
+  .overview .field {
+    grid-template-columns: 150px minmax(0, 1fr);
+  }
+}

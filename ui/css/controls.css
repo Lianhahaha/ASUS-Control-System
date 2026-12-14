@@ -9,15 +9,9 @@
   margin-bottom: var(--s2);
 }
 
-.section-note {
-  max-width: 68ch;
-  margin-bottom: var(--s3);
-  color: var(--ink-2);
-}
-
 .field {
   display: grid;
-  grid-template-columns: minmax(150px, 230px) minmax(0, 1fr);
+  grid-template-columns: 250px minmax(0, 1fr);
   gap: var(--s2) var(--s5);
   align-items: center;
   min-height: 58px;
@@ -39,12 +33,7 @@
   flex-wrap: wrap;
   gap: var(--s2) var(--s3);
   align-items: center;
-  justify-content: flex-end;
   min-width: 0;
-}
-
-.field-value {
-  text-align: right;
 }
 
 .empty {
@@ -173,7 +162,7 @@
   flex: 1 1 220px;
   gap: var(--s3);
   align-items: center;
-  max-width: 420px;
+  max-width: 440px;
 }
 
 .slider output {
@@ -257,10 +246,6 @@
   height: 100%;
   border-radius: 3px;
   background: var(--ink-2);
-}
-
-.meter.low > div {
-  background: var(--bad);
 }
 
 @media (prefers-reduced-motion: reduce) {
