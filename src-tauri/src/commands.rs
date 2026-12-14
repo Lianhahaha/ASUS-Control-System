@@ -975,8 +975,36 @@ mod tests {
     fn brightness_live_round_trip() {
         let snapshot = tauri::async_runtime::block_on(super::get_snapshot()).expect("snapshot");
         let current = snapshot.display.brightness.unwrap_or(50);
-        tauri::async_runtime::block_on(crate::providers::display::set_brightness_live(current))
-            .expect("live brightness no-op");
+        let read = || {
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+            crate::providers::display::read()
+                .expect("display")
+                .brightness
+                .expect("brightness")
+        };
+        let set = |percent| {
+            tauri::async_runtime::block_on(crate::providers::display::set_brightness_live(percent))
+                .expect("set brightness")
+        };
+
+        // Down and back up: swapped D-Bus arguments used to send 0 every time.
+        let target = if current >= 60 {
+            current - 15
+        } else {
+            current + 15
+        };
+        set(target);
+        let moved = read();
+        set(current);
+        let restored = read();
+        assert!(
+            moved.abs_diff(target) <= 1,
+            "asked for {target}%, got {moved}%"
+        );
+        assert!(
+            restored.abs_diff(current) <= 1,
+            "asked for {current}%, got {restored}%"
+        );
     }
 
     #[test]

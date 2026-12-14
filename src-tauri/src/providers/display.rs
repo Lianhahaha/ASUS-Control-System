@@ -26,12 +26,15 @@ trait ScreenBrightness {
 )]
 trait BrightnessDisplay {
     #[zbus(name = "SetBrightness")]
-    fn set_brightness(&self, index: i32, value: u32) -> zbus::Result<()>;
+    fn set_brightness(&self, brightness: i32, flags: u32) -> zbus::Result<()>;
 
     #[zbus(property)]
     #[zbus(name = "MaxBrightness")]
     fn max_brightness(&self) -> zbus::Result<i32>;
 }
+
+/// PowerDevil flag: don't pop up the on-screen brightness indicator.
+const SUPPRESS_INDICATOR: u32 = 1;
 
 static BRIGHTNESS_INFO: OnceLock<RwLock<Option<(String, u32)>>> = OnceLock::new();
 static BRIGHTNESS_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -81,12 +84,16 @@ pub async fn set_brightness_live(percent: u32) -> Result<(), AppError> {
         .build()
         .await?;
 
-    let value = (u64::from(percent.min(100)) * u64::from(max) / 100) as u32;
-    if let Err(error) = display.set_brightness(0, value).await {
+    let value = brightness_value(percent, max);
+    if let Err(error) = display.set_brightness(value, SUPPRESS_INDICATOR).await {
         *brightness_info_cache().write().await = None;
         return Err(AppError::from(error));
     }
     Ok(())
+}
+
+fn brightness_value(percent: u32, max: u32) -> i32 {
+    (u64::from(percent.min(100)) * u64::from(max) / 100) as i32
 }
 
 #[derive(Debug, Deserialize)]
@@ -199,7 +206,7 @@ pub fn set_brightness(percent: u32) -> Result<(), AppError> {
         return Err(AppError::new("PowerDevil reported a zero brightness range"));
     }
 
-    let value = (u64::from(percent.min(100)) * u64::from(max) / 100) as u32;
+    let value = brightness_value(percent, max);
     let output = Command::new("busctl")
         .args([
             "--user",
@@ -209,8 +216,8 @@ pub fn set_brightness(percent: u32) -> Result<(), AppError> {
             "org.kde.ScreenBrightness.Display",
             "SetBrightness",
             "iu",
-            "0",
             &value.to_string(),
+            &SUPPRESS_INDICATOR.to_string(),
         ])
         .output()?;
 
