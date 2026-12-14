@@ -16,9 +16,17 @@
   background: var(--rail);
 }
 
-.rail img {
-  width: 128px;
-  margin-left: var(--s3);
+.brand {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+  padding: 0 var(--s2);
+  font-weight: 650;
+  font-stretch: 106%;
+}
+
+.brand img {
+  width: 36px;
 }
 
 .rail nav {

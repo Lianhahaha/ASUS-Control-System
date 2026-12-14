@@ -443,7 +443,10 @@ view model =
 rail : Page -> Html Msg
 rail current =
     div [ class "rail" ]
-        [ img [ src "assets/tuf-gaming.svg", alt "TUF Gaming" ] []
+        [ div [ class "brand" ]
+            [ img [ src "assets/tuf-mark.svg", alt "TUF" ] []
+            , text "Control System"
+            ]
         , nav [ attribute "aria-label" "Pages" ] (List.map (railButton current) pages)
         ]
 
