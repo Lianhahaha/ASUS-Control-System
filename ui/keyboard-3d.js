@@ -62,7 +62,10 @@
     }`;
 
   const EFFECTS = ["static", "breathe", "pulse", "cycle", "wave"];
-  const REST = { turn: -0.07, tilt: 0.6 };
+  // `zoom` multiplies the fitted size; `x` and `y` slide the zoomed picture, in
+  // clip units (the canvas spans -1 to 1).
+  const REST = { turn: -0.07, tilt: 0.6, zoom: 1, x: 0, y: 0 };
+  const ZOOM = { min: 0.6, max: 4 };
   const CAP_HEIGHT = 18;
   const DECK_DEPTH = 46;
 
@@ -183,7 +186,7 @@
     canvas { display: none; width: 100%; height: 100%; border-radius: 10px; cursor: grab; touch-action: none; }
     canvas:active { cursor: grabbing; }
     canvas:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-    button { position: absolute; right: 0; bottom: 0; height: var(--control); padding: 0 var(--s4); border: 0;
+    button { position: absolute; right: var(--s3); bottom: var(--s3); height: var(--control); padding: 0 var(--s4); border: 0;
       border-radius: var(--radius); background: var(--raised); color: var(--ink); font: inherit; font-weight: 550; }
     button:hover { background: var(--raised-hover); }
     button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -202,7 +205,7 @@
       super();
       const root = this.attachShadow({ mode: "open" });
       root.innerHTML = `<style>${STYLE}</style><slot></slot>
-        <canvas tabindex="0" role="img" aria-label="Keyboard preview. Drag, or use the arrow keys, to turn it."></canvas>
+        <canvas tabindex="0" role="img" aria-label="Keyboard preview. Drag, or use the arrow keys, to turn it. Scroll, or use plus and minus, to zoom."></canvas>
         <button type="button" hidden>Reset view</button>`;
       this.canvas = root.querySelector("canvas");
       this.resetButton = root.querySelector("button");
@@ -210,8 +213,8 @@
       this.size = [this.layout.width, this.layout.height];
       this.pressed = new Float32Array(this.layout.keys.length);
       this.held = new Set();
-      this.angle = { turn: REST.turn, tilt: REST.tilt };
-      this.goal = { turn: REST.turn, tilt: REST.tilt };
+      this.camera = { ...REST };
+      this.goal = { ...REST };
       this.clock = 0;
       this.frame = 0;
       this.lit = 0;
@@ -325,7 +328,7 @@
       });
       this.classList.add("ready");
       // Swing in from overhead once, which also shows that it turns.
-      if (!reducedMotion.matches) this.angle = { turn: -0.5, tilt: 0.15 };
+      if (!reducedMotion.matches) Object.assign(this.camera, { turn: -0.5, tilt: 0.15 });
       this.wake();
     }
 
@@ -344,12 +347,12 @@
 
       const ease = reducedMotion.matches ? 1 : 1 - Math.exp(-step * 9);
       let moving = false;
-      ["turn", "tilt"].forEach((axis) => {
-        const gap = this.goal[axis] - this.angle[axis];
+      Object.keys(REST).forEach((axis) => {
+        const gap = this.goal[axis] - this.camera[axis];
         if (Math.abs(gap) > 0.0005) {
-          this.angle[axis] += gap * ease;
+          this.camera[axis] += gap * ease;
           moving = true;
-        } else this.angle[axis] = this.goal[axis];
+        } else this.camera[axis] = this.goal[axis];
       });
       const level = Number(this.getAttribute("level"));
       if (Math.abs(level - this.lit) > 0.004) {
@@ -389,12 +392,14 @@
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-      const view = viewMatrix(this.angle.turn, this.angle.tilt);
+      const view = viewMatrix(this.camera.turn, this.camera.tilt);
       const project = projectionMatrix(width / height);
       const colour = (name) => this.getAttribute(name).split(",").map(function (v) { return v / 255; });
       gl.uniformMatrix4fv(this.at.view, false, view);
       gl.uniformMatrix4fv(this.at.project, false, project);
-      gl.uniform3fv(this.at.fit, fitToCanvas(view, project, this.size));
+      const { zoom, x, y } = this.camera;
+      const [scale, left, up] = fitToCanvas(view, project, this.size);
+      gl.uniform3f(this.at.fit, scale * zoom, left * zoom + x, up * zoom + y);
       gl.uniform1fv(this.at.pressed, this.pressed);
       gl.uniform3fv(this.at.colour1, colour("colour1"));
       gl.uniform3fv(this.at.colour2, colour("colour2"));
@@ -415,6 +420,23 @@
       this.wake();
     }
 
+    // Zoom by `factor`, keeping whatever is at (x, y) in clip units in place.
+    zoomBy(factor, x, y) {
+      const goal = this.goal;
+      const zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, goal.zoom * factor));
+      const change = zoom / goal.zoom;
+      // Never slide further than it takes to bring an edge into view.
+      const reach = Math.max(0, zoom - 1);
+      const slide = function (at, from) {
+        return Math.max(-reach, Math.min(reach, at - (at - from) * change));
+      };
+      goal.x = slide(x, goal.x);
+      goal.y = slide(y, goal.y);
+      goal.zoom = zoom;
+      this.resetButton.hidden = false;
+      this.wake();
+    }
+
     listen() {
       let from = null;
       this.canvas.addEventListener("pointerdown", (event) => {
@@ -430,7 +452,22 @@
       ["pointerup", "pointercancel"].forEach((name) => {
         this.canvas.addEventListener(name, function () { from = null; });
       });
+      this.canvas.addEventListener("wheel", (event) => {
+        event.preventDefault();
+        // A notch arrives as pixels, lines or pages depending on the device.
+        const pixels = event.deltaY * [1, 18, 120][event.deltaMode];
+        const box = this.canvas.getBoundingClientRect();
+        this.zoomBy(Math.exp(-Math.max(-160, Math.min(160, pixels)) * 0.002),
+          ((event.clientX - box.left) / box.width) * 2 - 1,
+          1 - ((event.clientY - box.top) / box.height) * 2);
+      }, { passive: false });
       this.canvas.addEventListener("keydown", (event) => {
+        const zoom = { "+": 1.2, "=": 1.2, "-": 1 / 1.2 }[event.key];
+        if (zoom && !event.ctrlKey) {
+          event.preventDefault();
+          this.zoomBy(zoom, 0, 0);
+          return;
+        }
         const move = { ArrowLeft: [-0.14, 0], ArrowRight: [0.14, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[event.key];
         if (!move || event.ctrlKey) return;
         event.preventDefault();
@@ -438,8 +475,8 @@
       });
       this.resetButton.addEventListener("click", () => {
         // Unwind whole turns so it takes the short way back.
-        this.angle.turn = Math.atan2(Math.sin(this.angle.turn), Math.cos(this.angle.turn));
-        this.goal = { turn: REST.turn, tilt: REST.tilt };
+        this.camera.turn = Math.atan2(Math.sin(this.camera.turn), Math.cos(this.camera.turn));
+        this.goal = { ...REST };
         this.resetButton.hidden = true;
         this.canvas.focus({ preventScroll: true });
         this.wake();

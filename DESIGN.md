@@ -39,6 +39,10 @@ The one expressive element: a model of the TUF A15 (FA506) deck you can turn.
   through. Change a key there, never in the generated files.
 - `ui/keyboard-3d.js` extrudes that layout, uses the drawings as textures, and
   plays the running effect. No libraries.
+- Drag turns it and the wheel zooms towards the pointer; arrow, plus and minus
+  keys do the same. "Reset view" appears once it has been moved.
+- Effects play even when the desktop has animations turned off, because the
+  motion is the setting being shown. Everything else respects that preference.
 - It only redraws while something moves, and stops when the window loses focus.
 - Without WebGL 2 the same two drawings are stacked flat.
 
