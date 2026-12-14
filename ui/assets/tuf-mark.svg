@@ -1,14 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="42 30 80 41" fill="none">
-  <defs>
-    <linearGradient id="tuf-mark-gold" x1="45" y1="30" x2="122" y2="71" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F7E3B2"/>
-      <stop offset="0.48" stop-color="#E8AA4D"/>
-      <stop offset="1" stop-color="#BE8530"/>
-    </linearGradient>
-  </defs>
-  <g fill="url(#tuf-mark-gold)">
-    <path d="M52.54,40.34H45.68v-6H67.53v6H60.67V67.8H52.54Z"/>
-    <path d="M71.15,63.78V34.38h8.12V61.61l.86.86h3.71l.85-.86V34.38h8.13v29.4l-4.06,4H75.21Z"/>
-    <path d="M98.06,34.38H115.8v5.69h-9.61v8.58h8.71v6h-8.71V67.8H98.06Z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="84 62 821 653" fill="#d6d9d6">
+  <path d="M84 62 258 158V492L84 398Z"/>
+  <path d="M299 183 476 280V715L299 616Z"/>
+  <path d="M690 183 513 280V715L690 616Z"/>
+  <path d="M905 62 731 158V312L905 216Z"/>
+  <path d="M905 248 731 344V492L905 398Z"/>
 </svg>
