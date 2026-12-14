@@ -1,0 +1,273 @@
+/* Sections and settings rows. Rows are grouped by proximity and a hairline,
+   never by a box. */
+
+.section + .section {
+  margin-top: var(--s6);
+}
+
+.section > h2 {
+  margin-bottom: var(--s2);
+}
+
+.section-note {
+  max-width: 68ch;
+  margin-bottom: var(--s3);
+  color: var(--ink-2);
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(150px, 230px) minmax(0, 1fr);
+  gap: var(--s2) var(--s5);
+  align-items: center;
+  min-height: 58px;
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.field-name {
+  font-weight: 550;
+}
+
+.field-hint {
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.field-control {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.field-value {
+  text-align: right;
+}
+
+.empty {
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+}
+
+/* Segmented choice */
+
+.choices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: calc(var(--radius) + 3px);
+  background: var(--well);
+}
+
+.choice {
+  min-width: 58px;
+  height: var(--control);
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+.choice:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.choice[aria-pressed="true"] {
+  background: var(--gold);
+  color: var(--on-gold);
+  font-weight: 600;
+}
+
+/* Buttons */
+
+.button {
+  display: inline-flex;
+  gap: var(--s2);
+  align-items: center;
+  justify-content: center;
+  height: var(--control);
+  padding: 0 var(--s4);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--raised);
+  font-weight: 550;
+  white-space: nowrap;
+  transition: background-color 140ms var(--ease);
+}
+
+.button:hover {
+  background: var(--raised-hover);
+}
+
+.button:active,
+.choice:active {
+  filter: brightness(0.92);
+}
+
+.button:disabled {
+  opacity: 0.55;
+}
+
+.button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.button.quiet {
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.button.quiet:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+
+/* Switch */
+
+.switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: var(--line-strong);
+  transition: background-color 160ms var(--ease);
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ground);
+  transition: transform 160ms var(--ease);
+}
+
+.switch[aria-checked="true"] {
+  background: var(--gold);
+}
+
+.switch[aria-checked="true"]::after {
+  transform: translateX(20px);
+}
+
+/* Slider */
+
+.slider {
+  display: flex;
+  flex: 1 1 220px;
+  gap: var(--s3);
+  align-items: center;
+  max-width: 420px;
+}
+
+.slider output {
+  min-width: 56px;
+  text-align: right;
+}
+
+.slider input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.slider input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(
+    --track,
+    linear-gradient(90deg, var(--gold) var(--fill), var(--raised-hover) var(--fill))
+  );
+}
+
+.slider input::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: var(--ground);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.slider input:hover::-webkit-slider-thumb {
+  background: var(--gold);
+}
+
+.slider input:focus-visible {
+  border-radius: var(--radius);
+}
+
+/* Select */
+
+.select {
+  width: min(100%, 280px);
+  height: var(--control);
+  padding: 0 34px 0 var(--s3);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--raised)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23c3cbc4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E")
+    no-repeat right 12px center;
+  text-overflow: ellipsis;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.select:hover {
+  background-color: var(--raised-hover);
+}
+
+.select option {
+  background: var(--raised);
+}
+
+/* Meter */
+
+.meter {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--raised-hover);
+}
+
+.meter > div {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--ink-2);
+}
+
+.meter.low > div {
+  background: var(--bad);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
