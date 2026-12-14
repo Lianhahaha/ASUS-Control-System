@@ -17,7 +17,6 @@ type alias Model =
     , error : Maybe String
     , colourTarget : ColourTarget
     , page : Page
-    , swipeStart : Maybe Float
     , healthHistory : List HealthSample
     , hoveredSample : Maybe Int
     , wallpaperTarget : WallpaperTarget
@@ -37,8 +36,12 @@ type ColourTarget
 
 type Page
     = Overview
+    | Performance
+    | Keyboard
+    | Display
     | Appearance
-    | Presets
+    | Battery
+    | System
 
 
 type LoadState
@@ -64,21 +67,15 @@ type Msg
     | SetNightLight Bool Int
     | SetDisplayMode String String
     | SetDisplayScale String Float
-    | SetBrightness Int
     | SetProfile Int
     | SetChargeLimit Int
     | SetProfileOnAc Int
     | SetProfileOnBattery Int
     | ApplyPreset String
     | GoToPage Page
-    | GoToSection Page String
     | LiveColour ColourTarget Int String
     | LiveBrightness Int
     | LiveNightLight Bool String
-    | SwipeStart Float
-    | SwipeEnd Float
-    | SwipeCancel
-    | CycleEffect Int
     | HoverSample (Maybe Int)
     | ChooseWallpaperTarget WallpaperTarget
     | DragNightLight String

@@ -1,0 +1,157 @@
+#app,
+.shell {
+  height: 100%;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  padding: var(--s5) var(--s3) var(--s4);
+  background: var(--rail);
+}
+
+.rail img {
+  width: 128px;
+  margin-left: var(--s3);
+}
+
+.rail nav {
+  display: grid;
+  gap: 2px;
+}
+
+.rail nav button {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+  height: 38px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 500;
+  text-align: left;
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+.rail nav svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.rail nav button:hover {
+  background: var(--raised-hover);
+  color: var(--ink);
+}
+
+.rail nav button[aria-current="page"] {
+  background: var(--ground);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.rail nav button[aria-current="page"] svg {
+  color: var(--gold);
+}
+
+.content {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: var(--s5) var(--s6) var(--s6);
+}
+
+.page {
+  max-width: 1096px;
+  margin: 0 auto;
+}
+
+.page-head {
+  display: flex;
+  gap: var(--s4);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  margin-bottom: var(--s5);
+}
+
+.page-head-actions {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+}
+
+.page-head .button {
+  margin-right: calc(-1 * var(--s4));
+}
+
+.applying {
+  color: var(--ink-2);
+}
+
+/* Messages */
+
+.message {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+  margin-bottom: var(--s5);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.message > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: var(--warn);
+}
+
+.message > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.message p {
+  max-width: 75ch;
+  color: var(--ink-2);
+}
+
+.message.error {
+  background: var(--bad-ground);
+}
+
+.message.error > svg {
+  color: var(--bad);
+}
+
+.message.error p {
+  color: oklch(0.86 0.03 25);
+}
+
+.message .button.quiet {
+  width: var(--control);
+  padding: 0;
+  color: inherit;
+}
+
+.fallback {
+  max-width: 56ch;
+  padding: var(--s6) 0;
+}
+
+.fallback p {
+  margin: var(--s2) 0 var(--s4);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
