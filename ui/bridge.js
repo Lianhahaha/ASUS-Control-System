@@ -4,6 +4,14 @@
   const app = Elm.Main.init({ node: document.getElementById("app") });
   const tauri = window.__TAURI__;
 
+  // The keyboard preview animates forever; stop repainting it when nobody is
+  // looking at this window.
+  function trackFocus() {
+    document.documentElement.classList.toggle("window-idle", !document.hasFocus());
+  }
+  window.addEventListener("focus", trackFocus);
+  window.addEventListener("blur", trackFocus);
+
   function send(kind, payload) {
     app.ports.toElm.send(Object.assign({ kind: kind }, payload));
   }
