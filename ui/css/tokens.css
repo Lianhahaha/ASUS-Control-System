@@ -1,0 +1,132 @@
+/* Palette: the green-grey of a TUF chassis, with the wordmark's gold reserved
+   for "this is what is on right now". Depth comes from lightness, not shadow. */
+
+@font-face {
+  font-family: "Archivo";
+  src: url("../assets/fonts/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: block;
+}
+
+:root {
+  color-scheme: dark;
+
+  --rail: oklch(0.27 0.022 155);
+  --ground: oklch(0.215 0.014 155);
+  --well: oklch(0.175 0.012 155);
+  --raised: oklch(0.3 0.02 155);
+  --raised-hover: oklch(0.35 0.024 155);
+  --line: oklch(0.31 0.018 155);
+  --line-strong: oklch(0.56 0.022 155);
+
+  --ink: oklch(0.95 0.008 110);
+  --ink-2: oklch(0.77 0.016 145);
+
+  --gold: oklch(0.81 0.12 78);
+  --gold-hover: oklch(0.86 0.11 82);
+  --on-gold: oklch(0.21 0.03 80);
+
+  --good: oklch(0.78 0.14 150);
+  --warn: oklch(0.83 0.13 85);
+  --bad: oklch(0.74 0.14 25);
+  --bad-ground: oklch(0.29 0.055 25);
+
+  /* Chart series, checked for colour-blind separation on --ground. */
+  --series-cpu: #c98500;
+  --series-gpu: #3987e5;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 40px;
+
+  --radius: 7px;
+  --control: 34px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 15px/1.45 "Archivo", "Noto Sans", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  accent-color: var(--gold);
+  cursor: default;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+h1 {
+  font-size: 27px;
+  font-weight: 650;
+  font-stretch: 112%;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 17px;
+  font-weight: 650;
+  font-stretch: 106%;
+  line-height: 1.3;
+}
+
+h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--gold);
+  color: var(--on-gold);
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid var(--ground);
+  border-radius: 6px;
+  background: var(--raised-hover);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--line-strong);
+}
