@@ -220,13 +220,19 @@
   font-size: 13px;
 }
 
-/* Keyboard: an unlit deck with one light layer showing through the legends,
-   the cap gaps and the translucent WASD caps. */
+/* Keyboard: keyboard-3d.js draws the model. The rules below are the flat
+   fallback, an unlit deck with one light layer showing through it. */
 
 .keyboard {
-  position: relative;
+  height: clamp(300px, 44vh, 460px);
   margin-bottom: var(--s5);
-  aspect-ratio: 1096 / 353;
+}
+
+.keyboard-flat {
+  position: relative;
+  height: 100%;
+  margin: 0 auto;
+  aspect-ratio: 1575 / 716;
   background: url("../assets/keyboard-caps.svg") center / 100% 100% no-repeat;
 }
 

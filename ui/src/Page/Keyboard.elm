@@ -63,29 +63,48 @@ traits mode =
             Traits "static" 2 True True
 
 
+{-| The turnable model in ui/keyboard-3d.js. Its child is the flat version it
+falls back to when WebGL is missing.
+-}
 preview : AuraState -> Html Msg
 preview aura =
-    div
+    let
+        effect =
+            (traits aura.mode).name
+
+        isReversed =
+            aura.direction == "Left"
+    in
+    Html.node "keyboard-3d"
         [ class "keyboard"
-        , attribute "role" "img"
-        , attribute "aria-label"
-            ("Keyboard preview: " ++ aura.modeLabel ++ ", brightness " ++ String.toLower (Choices.backlightLabel aura.brightness))
-        , attribute "style"
-            ("--c1:"
-                ++ rgb aura.colour1
-                ++ ";--c2:"
-                ++ rgb aura.colour2
-                ++ ";--level:"
-                ++ level aura.brightness
-                ++ ";--period:"
-                ++ period aura.speed
+        , attribute "effect" effect
+        , attribute "colour1" (channels aura.colour1)
+        , attribute "colour2" (channels aura.colour2)
+        , attribute "level" (level aura.brightness)
+        , attribute "period" (String.fromInt (period aura.speed))
+        , attribute "reverse"
+            (if isReversed then
+                "true"
+
+             else
+                "false"
             )
         ]
         [ div
-            [ class ("keyboard-light " ++ (traits aura.mode).name)
-            , A.classList [ ( "reverse", aura.direction == "Left" ) ]
+            [ class "keyboard-flat"
+            , attribute "style"
+                ("--c1:"
+                    ++ rgb aura.colour1
+                    ++ ";--c2:"
+                    ++ rgb aura.colour2
+                    ++ ";--level:"
+                    ++ level aura.brightness
+                    ++ ";--period:"
+                    ++ String.fromInt (period aura.speed)
+                    ++ "s"
+                )
             ]
-            []
+            [ div [ class ("keyboard-light " ++ effect), A.classList [ ( "reverse", isReversed ) ] ] [] ]
         ]
 
 
@@ -105,17 +124,19 @@ level brightness =
             "1"
 
 
-period : String -> String
+{-| Seconds for one round of the effect.
+-}
+period : String -> Int
 period speed =
     case speed of
         "Low" ->
-            "12s"
+            12
 
         "High" ->
-            "4s"
+            4
 
         _ ->
-            "7s"
+            7
 
 
 lighting : AuraState -> List (Html Msg)
@@ -262,10 +283,13 @@ swatch target current ( name, value ) =
 
 
 rgb : List Int -> String
-rgb channels =
-    "rgb("
-        ++ String.join "," (List.map (\index -> String.fromInt (channel index channels)) [ 0, 1, 2 ])
-        ++ ")"
+rgb colourValue =
+    "rgb(" ++ channels colourValue ++ ")"
+
+
+channels : List Int -> String
+channels colourValue =
+    String.join "," (List.map (\index -> String.fromInt (channel index colourValue)) [ 0, 1, 2 ])
 
 
 tupleRgb : ( Int, Int, Int ) -> String
