@@ -163,6 +163,8 @@ pub struct ArmouryOption {
 pub struct DisplayState {
     pub outputs: Vec<DisplayOutput>,
     pub brightness: Option<u32>,
+    /// False when the screen is set to stay on while the laptop is idle.
+    pub screen_off_when_idle: bool,
     pub error: Option<String>,
 }
 

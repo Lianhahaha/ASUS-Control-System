@@ -35,6 +35,7 @@ pub async fn get_snapshot() -> Result<Snapshot, AppError> {
             DisplayState {
                 outputs: Vec::new(),
                 brightness: None,
+                screen_off_when_idle: true,
                 error: Some(error.to_string()),
             }
         }
@@ -88,6 +89,7 @@ pub async fn get_live_state() -> Result<LiveState, AppError> {
         Err(error) => DisplayState {
             outputs: Vec::new(),
             brightness: None,
+            screen_off_when_idle: true,
             error: Some(error.to_string()),
         },
     };
@@ -354,6 +356,12 @@ pub async fn set_night_light(request: NightLightRequest) -> Result<Snapshot, App
 }
 
 #[tauri::command]
+pub async fn set_screen_off_when_idle(enabled: bool) -> Result<Snapshot, AppError> {
+    blocking(move || display::set_screen_off_when_idle(enabled)).await?;
+    get_snapshot().await
+}
+
+#[tauri::command]
 pub async fn set_display_mode(request: DisplayModeRequest) -> Result<Snapshot, AppError> {
     blocking(move || display::set_mode(&request.output, &request.mode_id)).await?;
     get_snapshot().await
@@ -447,6 +455,7 @@ mod tests {
             display: DisplayState {
                 outputs: Vec::new(),
                 brightness: None,
+                screen_off_when_idle: true,
                 error: None,
             },
             battery: None,
@@ -822,6 +831,28 @@ mod tests {
         }))
         .expect("restore night light");
         result.expect("night light round trip");
+    }
+
+    #[test]
+    #[ignore = "changes KDE idle settings briefly; run explicitly on the target machine"]
+    fn screen_idle_round_trip() {
+        let before = crate::providers::display::read_screen_off_when_idle();
+
+        let result = tauri::async_runtime::block_on(super::set_screen_off_when_idle(!before))
+            .and_then(|snapshot| {
+                if snapshot.display.screen_off_when_idle == !before {
+                    Ok(())
+                } else {
+                    Err(crate::error::AppError::new(format!(
+                        "expected screen off when idle {}, got {}",
+                        !before, snapshot.display.screen_off_when_idle
+                    )))
+                }
+            });
+
+        tauri::async_runtime::block_on(super::set_screen_off_when_idle(before))
+            .expect("restore screen idle setting");
+        result.expect("screen idle round trip");
     }
 
     #[test]

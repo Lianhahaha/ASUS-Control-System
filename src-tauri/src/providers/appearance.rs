@@ -452,7 +452,7 @@ fn read_night_light() -> NightLightState {
     }
 }
 
-fn read_config(file: &str, groups: &[&str], key: &str) -> Option<String> {
+pub(crate) fn read_config(file: &str, groups: &[&str], key: &str) -> Option<String> {
     let mut command = Command::new("kreadconfig6");
     command.arg("--file").arg(file);
     for group in groups {
@@ -472,7 +472,7 @@ fn read_config(file: &str, groups: &[&str], key: &str) -> Option<String> {
     }
 }
 
-fn write_config(file: &str, groups: &[&str], key: &str, value: &str) -> Result<(), AppError> {
+pub(crate) fn write_config(file: &str, groups: &[&str], key: &str, value: &str) -> Result<(), AppError> {
     let mut command = Command::new("kwriteconfig6");
     command.arg("--file").arg(file);
     for group in groups {

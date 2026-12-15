@@ -28,6 +28,7 @@ pub fn run() {
             commands::set_icon_theme,
             commands::set_cursor_theme,
             commands::set_night_light,
+            commands::set_screen_off_when_idle,
             commands::set_display_mode,
             commands::set_display_scale,
             commands::set_brightness

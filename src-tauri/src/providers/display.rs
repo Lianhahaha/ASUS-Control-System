@@ -7,7 +7,7 @@ use zbus::Connection;
 
 use crate::error::AppError;
 use crate::model::{DisplayMode, DisplayOutput, DisplayState};
-use crate::providers::dbus;
+use crate::providers::{appearance, dbus};
 
 #[zbus::proxy(
     interface = "org.kde.ScreenBrightness",
@@ -179,8 +179,49 @@ pub fn read() -> Result<DisplayState, AppError> {
     Ok(DisplayState {
         outputs,
         brightness: read_brightness_percent(),
+        screen_off_when_idle: read_screen_off_when_idle(),
         error: None,
     })
+}
+
+/// PowerDevil keeps a separate idle policy for each power state.
+const POWER_STATES: [&str; 3] = ["AC", "Battery", "LowBattery"];
+
+/// KDE turns the screen off when idle unless it has been told not to.
+pub fn read_screen_off_when_idle() -> bool {
+    POWER_STATES.iter().any(|state| {
+        appearance::read_config("powerdevilrc", &[state, "Display"], "TurnOffDisplayWhenIdle")
+            .map(|value| !value.eq_ignore_ascii_case("false"))
+            .unwrap_or(true)
+    })
+}
+
+/// Stops both the dimming and the screen switching off, in every power state,
+/// then has PowerDevil reload so it applies straight away.
+pub fn set_screen_off_when_idle(enabled: bool) -> Result<(), AppError> {
+    let value = if enabled { "true" } else { "false" };
+    for state in POWER_STATES {
+        for key in ["DimDisplayWhenIdle", "TurnOffDisplayWhenIdle"] {
+            appearance::write_config("powerdevilrc", &[state, "Display"], key, value)?;
+        }
+    }
+    let output = Command::new("busctl")
+        .args([
+            "--user",
+            "call",
+            "org.kde.Solid.PowerManagement",
+            "/org/kde/Solid/PowerManagement",
+            "org.kde.Solid.PowerManagement",
+            "reparseConfiguration",
+        ])
+        .output()?;
+    if !output.status.success() {
+        return Err(AppError::new(format!(
+            "PowerDevil didn't reload its settings: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    Ok(())
 }
 
 pub fn set_mode(output: &str, mode_id: &str) -> Result<(), AppError> {
