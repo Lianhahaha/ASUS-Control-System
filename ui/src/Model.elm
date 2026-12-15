@@ -69,6 +69,7 @@ type Msg
     | SetCursorTheme String
     | SetLook Look
     | SetNightLight Bool Int
+    | SetScreenOffWhenIdle Bool
     | SetDisplayMode String String
     | SetDisplayScale String Float
     | SetProfile Int

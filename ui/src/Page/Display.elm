@@ -39,6 +39,14 @@ view snapshot =
                     , nightLight snapshot.appearance.nightLight
                     , warmth snapshot.appearance.nightLight
                     ]
+               , Ui.section "Power"
+                    [ Ui.field "Turn off screen when idle"
+                        "Off keeps the screen on, and stops it dimming, however long you leave it"
+                        [ Ui.switch "Turn off screen when idle"
+                            snapshot.display.screenOffWhenIdle
+                            (SetScreenOffWhenIdle (not snapshot.display.screenOffWhenIdle))
+                        ]
+                    ]
                ]
         )
 

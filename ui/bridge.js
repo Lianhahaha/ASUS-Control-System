@@ -196,6 +196,12 @@
           await snapshot("set_cursor_theme", { name: message.name });
           break;
 
+        case "setScreenOffWhenIdle":
+          await snapshot("set_screen_off_when_idle", {
+            enabled: message.enabled
+          });
+          break;
+
         case "setNightLight":
           await snapshot("set_night_light", {
             request: {

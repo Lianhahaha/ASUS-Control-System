@@ -143,9 +143,10 @@ armouryOption =
 
 displayState : Decoder DisplayState
 displayState =
-    D.map3 DisplayState
+    D.map4 DisplayState
         (D.field "outputs" (D.list displayOutput))
         (D.field "brightness" (D.nullable D.int))
+        (D.field "screen_off_when_idle" D.bool)
         (D.field "error" (D.nullable D.string))
 
 

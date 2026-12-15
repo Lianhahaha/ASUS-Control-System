@@ -19,6 +19,7 @@ port module Api exposing
     , setLookandfeel
     , setLook
     , setNightLight
+    , setScreenOffWhenIdle
     , setNightLightLive
     , setProfile
     , setProfileLive
@@ -263,6 +264,16 @@ setNightLight enabled temperature =
             [ ( "kind", Encode.string "setNightLight" )
             , ( "enabled", Encode.bool enabled )
             , ( "temperature", Encode.int temperature )
+            ]
+        )
+
+
+setScreenOffWhenIdle : Bool -> Cmd msg
+setScreenOffWhenIdle enabled =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setScreenOffWhenIdle" )
+            , ( "enabled", Encode.bool enabled )
             ]
         )
 

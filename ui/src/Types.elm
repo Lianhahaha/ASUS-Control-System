@@ -120,6 +120,7 @@ type alias ArmouryOption =
 type alias DisplayState =
     { outputs : List DisplayOutput
     , brightness : Maybe Int
+    , screenOffWhenIdle : Bool
     , error : Maybe String
     }
 

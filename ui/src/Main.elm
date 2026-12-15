@@ -174,6 +174,9 @@ update msg model =
             in
             ( { updated | error = Nothing }, Api.setNightLightLive enabled temperature )
 
+        SetScreenOffWhenIdle enabled ->
+            ( { model | busy = True, error = Nothing }, Api.setScreenOffWhenIdle enabled )
+
         SetDisplayMode output modeId ->
             ( { model | busy = True, error = Nothing }, Api.setDisplayMode output modeId )
 
