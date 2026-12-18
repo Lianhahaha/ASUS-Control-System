@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize)]
 pub struct Snapshot {
     pub system: SystemInfo,
+    pub hardware: Hardware,
     pub asus: Option<AsusState>,
     pub display: DisplayState,
     pub appearance: AppearanceState,
@@ -51,6 +52,28 @@ pub struct LiveState {
     pub battery: Option<BatteryState>,
     pub health: SystemHealth,
     pub resources: ResourcesState,
+}
+
+/// What the laptop is made of. It never changes while the app runs.
+#[derive(Debug, Clone, Serialize)]
+pub struct Hardware {
+    pub cpu: String,
+    pub cores: u32,
+    pub threads: u32,
+    pub max_mhz: Option<u32>,
+    pub gpus: Vec<String>,
+    pub disks: Vec<Disk>,
+    pub network: Vec<String>,
+    pub bios: Option<String>,
+    pub board: Option<String>,
+    pub battery_model: Option<String>,
+    pub battery_design_wh: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Disk {
+    pub model: String,
+    pub size_bytes: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]

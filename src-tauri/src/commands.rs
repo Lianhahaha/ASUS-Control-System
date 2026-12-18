@@ -71,6 +71,7 @@ pub async fn get_snapshot() -> Result<Snapshot, AppError> {
 
     Ok(Snapshot {
         system: system_info,
+        hardware: system::read_hardware().clone(),
         asus: asus_state,
         display: display_state,
         appearance: appearance_state,

@@ -2,9 +2,11 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use std::sync::OnceLock;
 
 use crate::model::{
-    BatteryState, MemoryState, ResourcesState, StorageVolume, SystemHealth, SystemInfo,
+    BatteryState, Disk, Hardware, MemoryState, ResourcesState, StorageVolume, SystemHealth,
+    SystemInfo,
 };
 
 const MIN_VOLUME_BYTES: u64 = 1_000_000_000;
@@ -23,6 +25,176 @@ pub fn read_system_info() -> SystemInfo {
         os: read_os_pretty().unwrap_or_else(|| "Arch Linux".to_string()),
         session_type: std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "unknown".to_string()),
         desktop: std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "unknown".to_string()),
+    }
+}
+
+/// Read once: none of this changes while the app is open.
+pub fn read_hardware() -> &'static Hardware {
+    static HARDWARE: OnceLock<Hardware> = OnceLock::new();
+    HARDWARE.get_or_init(probe_hardware)
+}
+
+fn probe_hardware() -> Hardware {
+    let cpuinfo = fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+    let field = |name: &str| {
+        cpuinfo.lines().find_map(|line| {
+            let (key, value) = line.split_once(':')?;
+            (key.trim() == name).then(|| value.trim().to_string())
+        })
+    };
+    let threads = cpuinfo
+        .lines()
+        .filter(|line| line.starts_with("processor"))
+        .count() as u32;
+    let cores = field("cpu cores")
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(threads);
+    let max_mhz =
+        read_u32("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq").map(|khz| khz / 1000);
+
+    let pci = Command::new("lspci")
+        .arg("-mm")
+        .output()
+        .map(|output| String::from_utf8_lossy(&output.stdout).into_owned())
+        .unwrap_or_default();
+
+    let battery_path = fs::read_dir("/sys/class/power_supply")
+        .ok()
+        .and_then(|entries| {
+            entries
+                .filter_map(Result::ok)
+                .find(|entry| entry.file_name().to_string_lossy().starts_with("BAT"))
+        })
+        .map(|entry| entry.path());
+    let battery_design_wh = battery_path.as_ref().and_then(|path| {
+        // Energy is reported directly, or as charge at the design voltage.
+        read_f64(path.join("energy_full_design"))
+            .map(|microwatt_hours| microwatt_hours / 1_000_000.0)
+            .or_else(|| {
+                let charge = read_f64(path.join("charge_full_design"))?;
+                let volts = read_f64(path.join("voltage_min_design"))?;
+                Some(charge * volts / 1e12)
+            })
+    });
+
+    Hardware {
+        cpu: field("model name")
+            .map(|name| tidy_cpu_name(&name))
+            .unwrap_or_else(|| "Unknown processor".to_string()),
+        cores,
+        threads,
+        max_mhz,
+        gpus: pci_devices(
+            &pci,
+            &[
+                "VGA compatible controller",
+                "3D controller",
+                "Display controller",
+            ],
+        ),
+        disks: read_disks(),
+        network: pci_devices(&pci, &["Network controller", "Ethernet controller"]),
+        bios: match (
+            read_trim("/sys/class/dmi/id/bios_version"),
+            read_trim("/sys/class/dmi/id/bios_date"),
+        ) {
+            (Some(version), Some(date)) => Some(format!("{version}, {date}")),
+            (Some(version), None) => Some(version),
+            _ => None,
+        },
+        board: read_trim("/sys/class/dmi/id/board_name"),
+        battery_model: battery_path
+            .as_ref()
+            .and_then(|path| read_trim(path.join("model_name"))),
+        battery_design_wh,
+    }
+}
+
+/// "AMD Ryzen 7 4800H with Radeon Graphics" stays; stray runs of spaces and
+/// "(R)" / "(TM)" marks, which Intel adds, go.
+fn tidy_cpu_name(name: &str) -> String {
+    name.replace("(R)", "")
+        .replace("(TM)", "")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn read_disks() -> Vec<Disk> {
+    let mut disks: Vec<Disk> = fs::read_dir("/sys/block")
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if ["loop", "zram", "ram", "sr", "dm-", "md"]
+                .iter()
+                .any(|prefix| name.starts_with(prefix))
+            {
+                return None;
+            }
+            let path = entry.path();
+            let sectors = read_f64(path.join("size"))? as u64;
+            if sectors == 0 {
+                return None;
+            }
+            Some(Disk {
+                model: read_trim(path.join("device/model")).unwrap_or(name),
+                size_bytes: sectors * 512,
+            })
+        })
+        .collect();
+    disks.sort_by(|left, right| left.model.cmp(&right.model));
+    disks
+}
+
+/// Pull the devices of the given classes out of `lspci -mm`, named the way
+/// people say them: "NVIDIA GeForce RTX 3050 Mobile".
+fn pci_devices(lspci: &str, classes: &[&str]) -> Vec<String> {
+    lspci
+        .lines()
+        .filter_map(|line| {
+            let quoted: Vec<&str> = line.split('"').skip(1).step_by(2).collect();
+            let (class, vendor, device) = (*quoted.first()?, *quoted.get(1)?, *quoted.get(2)?);
+            if !classes.contains(&class) {
+                return None;
+            }
+            Some(pci_name(vendor, device, is_graphics(class)))
+        })
+        .collect()
+}
+
+fn is_graphics(class: &str) -> bool {
+    matches!(
+        class,
+        "VGA compatible controller" | "3D controller" | "Display controller"
+    )
+}
+
+fn pci_name(vendor: &str, device: &str, prefer_marketing_name: bool) -> String {
+    let vendor = match vendor {
+        value if value.starts_with("NVIDIA") => "NVIDIA",
+        value if value.starts_with("Advanced Micro Devices") => "AMD",
+        value if value.starts_with("Intel") => "Intel",
+        value if value.starts_with("Realtek") => "Realtek",
+        value if value.starts_with("MEDIATEK") => "MediaTek",
+        value if value.starts_with("Qualcomm") => "Qualcomm",
+        value => value.trim_end_matches([',', '.']),
+    };
+    // Graphics chips are listed as "GA107M [GeForce RTX 3050 Mobile]": the
+    // bracket is the name on the box.
+    let device = match (
+        prefer_marketing_name,
+        device.rfind('['),
+        device.ends_with(']'),
+    ) {
+        (true, Some(start), true) => &device[start + 1..device.len() - 1],
+        _ => device,
+    };
+    if device.starts_with(vendor) {
+        device.to_string()
+    } else {
+        format!("{vendor} {device}")
     }
 }
 
@@ -337,6 +509,38 @@ mod tests {
         .expect("meminfo parses");
         assert_eq!(memory.available_bytes, 250 * 1024);
         assert_eq!(memory.used_bytes, 750 * 1024);
+    }
+
+    #[test]
+    fn names_pci_devices_the_way_people_say_them() {
+        let lspci = r#"01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GA107M [GeForce RTX 3050 Mobile]" -ra1 -p00 "ASUSTeK Computer Inc." "Device 11dc"
+02:00.0 "Ethernet controller" "Realtek Semiconductor Co., Ltd." "RTL8111/8168/8211/8411 PCI Express Gigabit Ethernet Controller" -r15 -p00 "ASUSTeK Computer Inc." "Device 208f"
+03:00.0 "Network controller" "MEDIATEK Corp." "MT7921 802.11ax PCIe Wireless Network Adapter [Filogic 330]" -p00 "AzureWave" "Device 4680"
+05:00.0 "VGA compatible controller" "Advanced Micro Devices, Inc. [AMD/ATI]" "Renoir [Radeon Vega Series / Radeon Vega Mobile Series]" -rc6 -p00 "ASUSTeK Computer Inc." "Device 11dc"
+00:00.0 "Host bridge" "Advanced Micro Devices, Inc. [AMD]" "Renoir/Cezanne Root Complex" -p00 "" """#;
+
+        assert_eq!(
+            super::pci_devices(lspci, &["VGA compatible controller"]),
+            vec![
+                "NVIDIA GeForce RTX 3050 Mobile",
+                "AMD Radeon Vega Series / Radeon Vega Mobile Series"
+            ]
+        );
+        assert_eq!(
+            super::pci_devices(lspci, &["Network controller", "Ethernet controller"]),
+            vec![
+                "Realtek RTL8111/8168/8211/8411 PCI Express Gigabit Ethernet Controller",
+                "MediaTek MT7921 802.11ax PCIe Wireless Network Adapter [Filogic 330]"
+            ]
+        );
+    }
+
+    #[test]
+    fn tidies_cpu_names() {
+        assert_eq!(
+            super::tidy_cpu_name("Intel(R) Core(TM) i7-1165G7   @ 2.80GHz"),
+            "Intel Core i7-1165G7 @ 2.80GHz"
+        );
     }
 
     #[test]
