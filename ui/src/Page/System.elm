@@ -9,9 +9,30 @@ import Ui
 
 
 view : Snapshot -> Html Msg
-view { system, asus, resources, capabilities } =
+view { system, hardware, asus, resources, capabilities } =
     div []
-        [ Ui.section "Memory"
+        [ Ui.section "About this laptop"
+            ([ Ui.field "Model" "" [ Ui.value (Format.product system.product) ]
+             , Ui.field "System" "" [ Ui.value system.os ]
+             , Ui.field "Kernel" "" [ Ui.value system.kernel ]
+             , Ui.field "Desktop"
+                ""
+                [ Ui.value (system.desktop ++ " on " ++ Format.capitalize system.sessionType) ]
+             ]
+                ++ optional "BIOS" hardware.bios
+                ++ optional "Motherboard" hardware.board
+            )
+        , Ui.section "Hardware"
+            (Ui.field "Processor"
+                (cpuDetail hardware)
+                [ Ui.value hardware.cpu ]
+                :: List.indexedMap (gpu (List.length hardware.gpus)) hardware.gpus
+                ++ ramRow resources
+                ++ List.map disk hardware.disks
+                ++ List.map (\name -> Ui.field "Network" "" [ Ui.value name ]) hardware.network
+                ++ battery hardware
+            )
+        , Ui.section "Memory in use"
             (case resources.memory of
                 Nothing ->
                     [ Ui.empty "Memory use couldn't be read." ]
@@ -25,7 +46,7 @@ view { system, asus, resources, capabilities } =
                         text ""
                     ]
             )
-        , Ui.section "Storage"
+        , Ui.section "Disk space"
             (if List.isEmpty resources.storage then
                 [ Ui.empty "No mounted drives could be read." ]
 
@@ -34,14 +55,6 @@ view { system, asus, resources, capabilities } =
                     (\volume -> usage volume.name volume.mount volume.usedBytes volume.totalBytes)
                     resources.storage
             )
-        , Ui.section "About this laptop"
-            [ Ui.field "Model" "" [ Ui.value (Format.product system.product) ]
-            , Ui.field "System" "" [ Ui.value system.os ]
-            , Ui.field "Kernel" "" [ Ui.value system.kernel ]
-            , Ui.field "Desktop"
-                ""
-                [ Ui.value (system.desktop ++ " on " ++ Format.capitalize system.sessionType) ]
-            ]
         , Ui.section "Services"
             [ service "asusd"
                 "Profiles, charge limit and lighting"
@@ -66,6 +79,80 @@ view { system, asus, resources, capabilities } =
                 ]
             ]
         ]
+
+
+optional : String -> Maybe String -> List (Html Msg)
+optional name reading =
+    case reading of
+        Just text ->
+            [ Ui.field name "" [ Ui.value text ] ]
+
+        Nothing ->
+            []
+
+
+cpuDetail : Hardware -> String
+cpuDetail hardware =
+    String.fromInt hardware.cores
+        ++ " cores, "
+        ++ String.fromInt hardware.threads
+        ++ " threads"
+        ++ (case hardware.maxMhz of
+                Just mhz ->
+                    ", up to " ++ Format.gigahertz mhz
+
+                Nothing ->
+                    ""
+           )
+
+
+{-| Laptops like this one have two graphics chips, so they are numbered.
+-}
+gpu : Int -> Int -> String -> Html Msg
+gpu count index name =
+    Ui.field
+        (if index == 0 || count < 2 then
+            "Graphics"
+
+         else
+            "Graphics " ++ String.fromInt (index + 1)
+        )
+        ""
+        [ Ui.value name ]
+
+
+ramRow : ResourcesState -> List (Html Msg)
+ramRow resources =
+    case resources.memory of
+        Just { totalBytes } ->
+            [ Ui.field "Memory" "" [ Ui.value (Format.ramSize totalBytes) ] ]
+
+        Nothing ->
+            []
+
+
+disk : Disk -> Html Msg
+disk drive =
+    Ui.field "Drive" (Format.diskSize drive.sizeBytes) [ Ui.value drive.model ]
+
+
+battery : Hardware -> List (Html Msg)
+battery hardware =
+    case hardware.batteryModel of
+        Just model ->
+            [ Ui.field "Battery"
+                (case hardware.batteryDesignWh of
+                    Just wh ->
+                        String.fromFloat (toFloat (round (wh * 10)) / 10) ++ " Wh when new"
+
+                    Nothing ->
+                        ""
+                )
+                [ Ui.value model ]
+            ]
+
+        Nothing ->
+            []
 
 
 available : Bool -> Maybe String

@@ -2,6 +2,7 @@ module Types exposing (..)
 
 type alias Snapshot =
     { system : SystemInfo
+    , hardware : Hardware
     , asus : Maybe AsusState
     , display : DisplayState
     , appearance : AppearanceState
@@ -54,6 +55,25 @@ type alias SystemInfo =
     , os : String
     , sessionType : String
     , desktop : String
+    }
+
+type alias Hardware =
+    { cpu : String
+    , cores : Int
+    , threads : Int
+    , maxMhz : Maybe Int
+    , gpus : List String
+    , disks : List Disk
+    , network : List String
+    , bios : Maybe String
+    , board : Maybe String
+    , batteryModel : Maybe String
+    , batteryDesignWh : Maybe Float
+    }
+
+type alias Disk =
+    { model : String
+    , sizeBytes : Int
     }
 
 type alias AsusState =

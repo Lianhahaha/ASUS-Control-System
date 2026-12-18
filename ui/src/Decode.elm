@@ -7,15 +7,16 @@ import Types exposing (..)
 
 snapshot : Decoder Snapshot
 snapshot =
-    D.map8 Snapshot
-        (D.field "system" systemInfo)
-        (D.field "asus" (D.nullable asusState))
-        (D.field "display" displayState)
-        (D.field "appearance" appearanceState)
-        (D.field "battery" (D.nullable batteryState))
-        (D.field "health" systemHealth)
-        (D.field "resources" resourcesState)
-        (D.field "capabilities" capabilities)
+    D.succeed Snapshot
+        |> required "system" systemInfo
+        |> required "hardware" hardware
+        |> required "asus" (D.nullable asusState)
+        |> required "display" displayState
+        |> required "appearance" appearanceState
+        |> required "battery" (D.nullable batteryState)
+        |> required "health" systemHealth
+        |> required "resources" resourcesState
+        |> required "capabilities" capabilities
 
 
 liveState : Decoder LiveState
@@ -73,6 +74,29 @@ systemInfo =
         (D.field "os" D.string)
         (D.field "session_type" D.string)
         (D.field "desktop" D.string)
+
+
+hardware : Decoder Hardware
+hardware =
+    D.succeed Hardware
+        |> required "cpu" D.string
+        |> required "cores" D.int
+        |> required "threads" D.int
+        |> required "max_mhz" (D.nullable D.int)
+        |> required "gpus" (D.list D.string)
+        |> required "disks" (D.list disk)
+        |> required "network" (D.list D.string)
+        |> required "bios" (D.nullable D.string)
+        |> required "board" (D.nullable D.string)
+        |> required "battery_model" (D.nullable D.string)
+        |> required "battery_design_wh" (D.nullable D.float)
+
+
+disk : Decoder Disk
+disk =
+    D.map2 Disk
+        (D.field "model" D.string)
+        (D.field "size_bytes" D.int)
 
 
 asusState : Decoder AsusState
