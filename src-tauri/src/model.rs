@@ -24,7 +24,16 @@ pub struct SystemHealth {
 #[derive(Debug, Clone, Serialize)]
 pub struct ResourcesState {
     pub memory: Option<MemoryState>,
+    /// The programs using the most memory, helper processes counted with their app.
+    pub top_memory: Vec<MemoryApp>,
     pub storage: Vec<StorageVolume>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct MemoryApp {
+    pub name: String,
+    pub processes: u32,
+    pub bytes: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -1,12 +1,12 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 use std::sync::OnceLock;
 
 use crate::model::{
-    BatteryState, Disk, Hardware, MemoryState, ResourcesState, StorageVolume, SystemHealth,
-    SystemInfo,
+    BatteryState, Disk, Hardware, MemoryApp, MemoryState, ResourcesState, StorageVolume,
+    SystemHealth, SystemInfo,
 };
 
 const MIN_VOLUME_BYTES: u64 = 1_000_000_000;
@@ -252,8 +252,160 @@ pub fn read_health() -> SystemHealth {
 pub fn read_resources() -> ResourcesState {
     ResourcesState {
         memory: read_memory(),
+        top_memory: read_memory_apps(),
         storage: read_storage(),
     }
+}
+
+const TOP_APPS: usize = 12;
+/// Below this an app isn't worth a row.
+const MIN_APP_BYTES: u64 = 20 * 1024 * 1024;
+
+/// Memory per program. A browser or Electron app is dozens of processes, so
+/// they are added up under the program's name.
+fn read_memory_apps() -> Vec<MemoryApp> {
+    struct Process {
+        parent: u32,
+        name: String,
+        bytes: u64,
+        worker: bool,
+    }
+    let mut processes: HashMap<u32, Process> = HashMap::new();
+
+    for entry in fs::read_dir("/proc").into_iter().flatten().flatten() {
+        let file_name = entry.file_name();
+        let pid = file_name.to_string_lossy();
+        if !pid.bytes().all(|byte| byte.is_ascii_digit()) {
+            continue;
+        }
+        let path = entry.path();
+        let Ok(status) = fs::read_to_string(path.join("status")) else {
+            continue;
+        };
+        // Anonymous and shared memory is what closing the program gives back;
+        // file-backed pages are shared libraries that the kernel can drop.
+        let bytes = status_kilobytes(&status, "RssAnon:") + status_kilobytes(&status, "RssShmem:");
+        if bytes == 0 {
+            continue;
+        }
+
+        let exe = fs::read_link(path.join("exe"))
+            .ok()
+            .map(|target| target.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let comm = read_trim(path.join("comm")).unwrap_or_default();
+        let cmdline = fs::read(path.join("cmdline")).unwrap_or_default();
+        let args: Vec<String> = cmdline
+            .split(|byte| *byte == 0)
+            .filter(|part| !part.is_empty())
+            .map(|part| String::from_utf8_lossy(part).into_owned())
+            .collect();
+
+        let Ok(pid) = pid.parse::<u32>() else {
+            continue;
+        };
+        processes.insert(
+            pid,
+            Process {
+                parent: status_kilobytes(&status, "PPid:") as u32,
+                name: app_name(&exe, &comm, &args),
+                bytes: bytes * 1024,
+                worker: is_worker(&args),
+            },
+        );
+    }
+
+    let mut apps: HashMap<String, (u32, u64)> = HashMap::new();
+    for process in processes.values() {
+        // Python's multiprocessing starts workers with inline code, which says
+        // nothing about the job. They belong to the script that started them.
+        let mut name = &process.name;
+        let mut parent = process.parent;
+        let mut hops = 0;
+        while process.worker && hops < 4 {
+            match processes.get(&parent) {
+                Some(next) => {
+                    name = &next.name;
+                    if !next.worker {
+                        break;
+                    }
+                    parent = next.parent;
+                }
+                None => break,
+            }
+            hops += 1;
+        }
+        let slot = apps.entry(name.clone()).or_default();
+        slot.0 += 1;
+        slot.1 += process.bytes;
+    }
+
+    let mut list: Vec<MemoryApp> = apps
+        .into_iter()
+        .filter(|(_, (_, bytes))| *bytes >= MIN_APP_BYTES)
+        .map(|(name, (processes, bytes))| MemoryApp {
+            name,
+            processes,
+            bytes,
+        })
+        .collect();
+    list.sort_by(|left, right| {
+        right
+            .bytes
+            .cmp(&left.bytes)
+            .then(left.name.cmp(&right.name))
+    });
+    list.truncate(TOP_APPS);
+    list
+}
+
+fn is_worker(args: &[String]) -> bool {
+    args.iter().any(|arg| arg.contains("multiprocessing."))
+}
+
+fn status_kilobytes(status: &str, key: &str) -> u64 {
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix(key))
+        .and_then(|rest| rest.split_whitespace().next())
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(0)
+}
+
+/// The name people know a process by. The kernel cuts `comm` to 15 letters, so
+/// the executable's name comes first. Scripts run under an interpreter are
+/// named after the script, because "python" alone says nothing.
+fn app_name(exe: &str, comm: &str, args: &[String]) -> String {
+    let program = exe
+        .trim_end_matches(" (deleted)")
+        .rsplit('/')
+        .next()
+        .filter(|name| !name.is_empty())
+        .unwrap_or(comm);
+
+    let interpreter = ["python", "node", "ruby", "perl", "bun", "deno"]
+        .into_iter()
+        .find(|name| program.starts_with(name));
+    let Some(interpreter) = interpreter else {
+        return program.to_string();
+    };
+
+    let mut rest = args.iter().skip(1);
+    while let Some(arg) = rest.next() {
+        if arg == "-c" {
+            // The next argument is code, not a file name.
+            rest.next();
+            return format!("{interpreter} -c");
+        } else if arg == "-m" {
+            if let Some(module) = rest.next() {
+                return format!("{module} ({interpreter})");
+            }
+        } else if !arg.starts_with('-') {
+            let script = arg.rsplit('/').next().unwrap_or(arg);
+            return format!("{script} ({interpreter})");
+        }
+    }
+    interpreter.to_string()
 }
 
 fn read_memory() -> Option<MemoryState> {
@@ -533,6 +685,75 @@ mod tests {
                 "MediaTek MT7921 802.11ax PCIe Wireless Network Adapter [Filogic 330]"
             ]
         );
+    }
+
+    #[test]
+    fn names_programs_the_way_people_know_them() {
+        let args = |list: &[&str]| list.iter().map(|arg| arg.to_string()).collect::<Vec<_>>();
+
+        assert_eq!(
+            super::app_name(
+                "/opt/spotify/spotify",
+                "spotify",
+                &args(&["/opt/spotify/spotify"])
+            ),
+            "spotify"
+        );
+        assert_eq!(
+            super::app_name(
+                "/usr/lib/webkit2gtk-4.1/WebKitWebProcess",
+                "WebKitWebProces",
+                &[]
+            ),
+            "WebKitWebProcess"
+        );
+        assert_eq!(
+            super::app_name(
+                "/usr/bin/python3.12",
+                "python3",
+                &args(&["python3", "-I", "/home/peon/MOR/train.py", "--fast"])
+            ),
+            "train.py (python)"
+        );
+        assert_eq!(
+            super::app_name(
+                "/usr/bin/python3.12",
+                "python3",
+                &args(&["python3", "-m", "http.server"])
+            ),
+            "http.server (python)"
+        );
+        assert_eq!(
+            super::app_name("/usr/bin/python3.12", "python3", &args(&["python3"])),
+            "python"
+        );
+        assert_eq!(super::app_name("", "kworker", &[]), "kworker");
+        assert_eq!(
+            super::app_name(
+                "/usr/bin/python3.12",
+                "python3",
+                &args(&[
+                    "python3",
+                    "-c",
+                    "from multiprocessing.spawn import spawn_main; spawn_main(x, {'k': 13})"
+                ])
+            ),
+            "python -c"
+        );
+        assert!(super::is_worker(&args(&[
+            "python3",
+            "-c",
+            "from multiprocessing.spawn import spawn_main"
+        ])));
+        assert!(!super::is_worker(&args(&["python3", "train.py"])));
+    }
+
+    #[test]
+    fn reads_memory_lines_from_proc_status() {
+        let status = "Name:\tx\nRssAnon:\t  1234 kB\nRssFile:\t 99 kB\nRssShmem:\t   66 kB\n";
+        assert_eq!(super::status_kilobytes(status, "RssAnon:"), 1234);
+        assert_eq!(super::status_kilobytes(status, "RssShmem:"), 66);
+        assert_eq!(super::status_kilobytes(status, "Missing:"), 0);
     }
 
     #[test]

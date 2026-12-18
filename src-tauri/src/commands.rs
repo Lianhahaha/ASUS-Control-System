@@ -467,6 +467,7 @@ mod tests {
                 power_watts: Some(16.5),
             },
             resources: ResourcesState {
+                top_memory: Vec::new(),
                 memory: Some(MemoryState {
                     total_bytes: 17_179_869_184,
                     used_bytes: 8_589_934_592,
