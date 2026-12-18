@@ -35,6 +35,7 @@ init savedLook =
       , healthHistory = []
       , hoveredSample = Nothing
       , wallpaperTarget = DesktopWallpaper
+      , memoryAppsOpen = False
       , look = Result.withDefault Theme.default (Json.decodeValue Theme.decoder savedLook)
       }
     , Api.requestSnapshot
@@ -176,6 +177,9 @@ update msg model =
 
         SetScreenOffWhenIdle enabled ->
             ( { model | busy = True, error = Nothing }, Api.setScreenOffWhenIdle enabled )
+
+        ToggleMemoryApps ->
+            ( { model | memoryAppsOpen = not model.memoryAppsOpen }, Cmd.none )
 
         SetDisplayMode output modeId ->
             ( { model | busy = True, error = Nothing }, Api.setDisplayMode output modeId )
@@ -537,7 +541,7 @@ pageBody model snapshot =
             Page.Battery.view snapshot
 
         System ->
-            Page.System.view snapshot
+            Page.System.view model.memoryAppsOpen snapshot
 
 
 errorMessage : Model -> Html Msg

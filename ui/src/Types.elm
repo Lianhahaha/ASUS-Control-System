@@ -21,7 +21,14 @@ type alias SystemHealth =
 
 type alias ResourcesState =
     { memory : Maybe MemoryState
+    , topMemory : List MemoryApp
     , storage : List StorageVolume
+    }
+
+type alias MemoryApp =
+    { name : String
+    , processes : Int
+    , bytes : Int
     }
 
 type alias MemoryState =

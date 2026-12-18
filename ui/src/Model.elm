@@ -21,6 +21,7 @@ type alias Model =
     , healthHistory : List HealthSample
     , hoveredSample : Maybe Int
     , wallpaperTarget : WallpaperTarget
+    , memoryAppsOpen : Bool
     , look : Look
     }
 
@@ -70,6 +71,7 @@ type Msg
     | SetLook Look
     | SetNightLight Bool Int
     | SetScreenOffWhenIdle Bool
+    | ToggleMemoryApps
     | SetDisplayMode String String
     | SetDisplayScale String Float
     | SetProfile Int

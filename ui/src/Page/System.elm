@@ -1,15 +1,16 @@
 module Page.System exposing (view)
 
 import Format
-import Html exposing (Html, div, span, text)
-import Html.Attributes exposing (class)
+import Html exposing (Html, button, div, span, text)
+import Html.Attributes exposing (attribute, class, type_)
+import Html.Events exposing (onClick)
 import Model exposing (..)
 import Types exposing (..)
 import Ui
 
 
-view : Snapshot -> Html Msg
-view { system, hardware, asus, resources, capabilities } =
+view : Bool -> Snapshot -> Html Msg
+view appsOpen { system, hardware, asus, resources, capabilities } =
     div []
         [ Ui.section "About this laptop"
             ([ Ui.field "Model" "" [ Ui.value (Format.product system.product) ]
@@ -44,6 +45,7 @@ view { system, hardware, asus, resources, capabilities } =
 
                       else
                         text ""
+                    , apps appsOpen memory.totalBytes resources.topMemory
                     ]
             )
         , Ui.section "Disk space"
@@ -77,6 +79,55 @@ view { system, hardware, asus, resources, capabilities } =
                         "Not running"
                     )
                 ]
+            ]
+        ]
+
+
+{-| The programs using the most memory, refreshed with everything else.
+-}
+apps : Bool -> Int -> List MemoryApp -> Html Msg
+apps isOpen total list =
+    div [ class "disclosure-group" ]
+        (button
+            [ class "disclosure"
+            , type_ "button"
+            , attribute "aria-expanded"
+                (if isOpen then
+                    "true"
+
+                 else
+                    "false"
+                )
+            , onClick ToggleMemoryApps
+            ]
+            [ span [ class "chevron" ] []
+            , text "What's using memory"
+            ]
+            :: (if not isOpen then
+                    []
+
+                else if List.isEmpty list then
+                    [ Ui.empty "No program is using a noticeable amount." ]
+
+                else
+                    List.map (appRow total) list
+               )
+        )
+
+
+appRow : Int -> MemoryApp -> Html Msg
+appRow total app =
+    Ui.field app.name
+        (if app.processes > 1 then
+            String.fromInt app.processes ++ " processes"
+
+         else
+            ""
+        )
+        [ div [ class "usage" ]
+            [ Ui.meter (Ui.percentOf app.bytes total)
+            , div [] [ text (Format.bytes app.bytes) ]
+            , div [ class "field-hint" ] [ text (Format.percent (Ui.percentOf app.bytes total) ++ " of RAM") ]
             ]
         ]
 
