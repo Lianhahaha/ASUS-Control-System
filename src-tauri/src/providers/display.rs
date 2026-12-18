@@ -190,9 +190,13 @@ const POWER_STATES: [&str; 3] = ["AC", "Battery", "LowBattery"];
 /// KDE turns the screen off when idle unless it has been told not to.
 pub fn read_screen_off_when_idle() -> bool {
     POWER_STATES.iter().any(|state| {
-        appearance::read_config("powerdevilrc", &[state, "Display"], "TurnOffDisplayWhenIdle")
-            .map(|value| !value.eq_ignore_ascii_case("false"))
-            .unwrap_or(true)
+        appearance::read_config(
+            "powerdevilrc",
+            &[state, "Display"],
+            "TurnOffDisplayWhenIdle",
+        )
+        .map(|value| !value.eq_ignore_ascii_case("false"))
+        .unwrap_or(true)
     })
 }
 
