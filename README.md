@@ -52,7 +52,8 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
   running effect. Drag it to turn it and scroll to zoom; keys you type go down on the model. Only
   the settings the effect responds to are shown.
 - **Display & Appearance** — refresh rate, resolution, scale, screen
-  brightness, desktop wallpaper, lock-screen wallpaper, and night light.
+  brightness, desktop wallpaper, lock-screen wallpaper, and night light, plus a
+  switch to keep the screen from dimming or turning off when idle.
 - **Themes** — five colour themes and six accents for the app itself, remembered
   between launches, plus KDE's global theme, colour scheme, Plasma style, icons,
   and cursor.
@@ -71,7 +72,8 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
 - **GPU** — current internal/hybrid/dGPU mode is reported; switching is
   explicitly read-only in this build because it requires a reboot.
 - **Overview** — the controls you change most, the modes, and live readings.
-- **System** — model, kernel, daemon version, and service status.
+- **System** — the laptop's specs (processor, graphics, memory, drive, network
+  adapters, BIOS and battery), kernel, daemon version, and service status.
 - **Capability-driven UI** — probe the machine at startup and render only what
   actually works.
 - **Keyboard shortcuts** — `Ctrl+1` to `Ctrl+8` open the pages in sidebar order;
