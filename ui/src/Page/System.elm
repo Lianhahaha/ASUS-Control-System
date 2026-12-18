@@ -29,7 +29,7 @@ view { system, hardware, asus, resources, capabilities } =
                 :: List.indexedMap (gpu (List.length hardware.gpus)) hardware.gpus
                 ++ ramRow resources
                 ++ List.map disk hardware.disks
-                ++ List.map (\name -> Ui.field "Network" "" [ Ui.value name ]) hardware.network
+                ++ List.map adapter hardware.network
                 ++ battery hardware
             )
         , Ui.section "Memory in use"
@@ -134,6 +134,23 @@ ramRow resources =
 disk : Disk -> Html Msg
 disk drive =
     Ui.field "Drive" (Format.diskSize drive.sizeBytes) [ Ui.value drive.model ]
+
+
+adapter : String -> Html Msg
+adapter name =
+    let
+        lower =
+            String.toLower name
+    in
+    Ui.field
+        (if String.contains "wireless" lower || String.contains "802.11" lower || String.contains "wi-fi" lower then
+            "Wi-Fi"
+
+         else
+            "Ethernet"
+        )
+        ""
+        [ Ui.value name ]
 
 
 battery : Hardware -> List (Html Msg)
