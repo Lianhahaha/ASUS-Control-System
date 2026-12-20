@@ -2,8 +2,6 @@ import QtQuick
 import QtMultimedia
 import org.kde.plasma.plasmoid
 
-// A video that plays on a loop behind the desktop. Without an AudioOutput the
-// player is silent, which is what a wallpaper should be.
 WallpaperItem {
     id: root
 
@@ -14,31 +12,29 @@ WallpaperItem {
         color: "black"
     }
 
-    MediaPlayer {
-        id: player
-        source: root.videoSource
-        loops: MediaPlayer.Infinite
-        videoOutput: videoOut
-        onErrorOccurred: (error, message) => console.warn("Live wallpaper:", message)
-    }
+    // One short-lived player per video. Changing the source replaces the
+    // whole delegate, so a new video always starts from a clean player
+    // instead of reusing one that was already loaded.
+    Repeater {
+        model: root.videoSource !== "" ? [root.videoSource] : []
 
-    VideoOutput {
-        id: videoOut
-        anchors.fill: parent
-        fillMode: VideoOutput.PreserveAspectCrop
-    }
+        delegate: Item {
+            anchors.fill: parent
 
-    onVideoSourceChanged: {
-        if (videoSource !== "") {
-            player.play()
-        } else {
-            player.stop()
-        }
-    }
+            MediaPlayer {
+                id: player
+                source: modelData
+                loops: MediaPlayer.Infinite
+                videoOutput: output
+                onErrorOccurred: (error, message) => console.warn("Live wallpaper:", message)
+                Component.onCompleted: play()
+            }
 
-    Component.onCompleted: {
-        if (videoSource !== "") {
-            player.play()
+            VideoOutput {
+                id: output
+                anchors.fill: parent
+                fillMode: VideoOutput.PreserveAspectCrop
+            }
         }
     }
 }

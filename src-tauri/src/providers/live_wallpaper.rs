@@ -57,10 +57,12 @@ fn cache_dir() -> PathBuf {
 
 /// Write the plugin where Plasma looks for wallpapers, if it isn't there or is
 /// out of date.
-pub fn ensure_plugin() -> Result<(), AppError> {
+/// Returns true when the installed files were out of date and got rewritten.
+pub fn ensure_plugin() -> Result<bool, AppError> {
     let root = home()
         .join(".local/share/plasma/wallpapers")
         .join(PLUGIN_ID);
+    let mut changed = false;
     for (relative, contents) in PLUGIN_FILES {
         let path = root.join(relative);
         if fs::read_to_string(&path).ok().as_deref() == Some(contents) {
@@ -70,8 +72,28 @@ pub fn ensure_plugin() -> Result<(), AppError> {
             fs::create_dir_all(parent)?;
         }
         fs::write(&path, contents)?;
+        changed = true;
     }
-    Ok(())
+    Ok(changed)
+}
+
+/// Plasma keeps a wallpaper plugin's code in memory once it has loaded it, so a
+/// plugin that was just updated on disk only takes effect after the shell restarts.
+fn restart_shell() {
+    let restarted = Command::new("systemctl")
+        .args(["--user", "restart", "plasma-plasmashell.service"])
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false);
+    if !restarted {
+        return;
+    }
+    for _ in 0..30 {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        if run_script("print('ready');").is_ok() {
+            return;
+        }
+    }
 }
 
 pub fn is_video(path: &Path) -> bool {
@@ -103,7 +125,9 @@ pub fn current() -> Option<String> {
 /// Play this video on every desktop.
 pub fn apply(path: &str) -> Result<(), AppError> {
     let path = check_video_path(path)?;
-    ensure_plugin()?;
+    if ensure_plugin()? {
+        restart_shell();
+    }
     let source = url::Url::from_file_path(&path)
         .map_err(|_| AppError::new("that video's path can't be used"))?;
     let script = format!(
