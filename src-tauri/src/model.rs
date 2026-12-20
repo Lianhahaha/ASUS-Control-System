@@ -216,7 +216,20 @@ pub struct AppearanceState {
     pub cursor_themes: Vec<NamedId>,
     pub current_cursor_theme: String,
     pub night_light: NightLightState,
+    pub live_wallpapers: Vec<LiveWallpaper>,
+    /// The video playing as the desktop wallpaper, when the live wallpaper is on.
+    pub current_live_wallpaper: Option<String>,
     pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LiveWallpaper {
+    pub name: String,
+    pub path: String,
+    pub preview_path: Option<String>,
+    pub width: u32,
+    pub height: u32,
+    pub seconds: f64,
 }
 
 #[derive(Debug, Clone, Serialize)]

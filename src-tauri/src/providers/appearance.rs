@@ -5,6 +5,7 @@ use std::process::Command;
 
 use crate::error::AppError;
 use crate::model::{AppearanceState, NamedId, NightLightState, WallpaperItem};
+use crate::providers::live_wallpaper;
 
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "bmp"];
 
@@ -66,6 +67,8 @@ pub fn read() -> AppearanceState {
         cursor_themes,
         current_cursor_theme,
         night_light: read_night_light(),
+        live_wallpapers: live_wallpaper::list(),
+        current_live_wallpaper: live_wallpaper::current(),
         error: if errors.is_empty() {
             None
         } else {

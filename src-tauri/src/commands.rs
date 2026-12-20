@@ -3,7 +3,7 @@ use crate::model::{
     AuraRequest, Capabilities, DisplayModeRequest, DisplayScaleRequest, DisplayState, LiveState,
     NightLightRequest, Snapshot,
 };
-use crate::providers::{appearance, asus, display, system};
+use crate::providers::{appearance, asus, display, live_wallpaper, system};
 
 async fn blocking<T, F>(work: F) -> Result<T, AppError>
 where
@@ -312,6 +312,29 @@ pub async fn set_wallpaper(path: String) -> Result<Snapshot, AppError> {
 #[tauri::command]
 pub async fn pick_wallpaper() -> Result<Option<String>, AppError> {
     blocking(appearance::pick_wallpaper).await
+}
+
+#[tauri::command]
+pub async fn set_live_wallpaper(path: String) -> Result<Snapshot, AppError> {
+    blocking(move || live_wallpaper::apply(&path)).await?;
+    get_snapshot().await
+}
+
+#[tauri::command]
+pub async fn stop_live_wallpaper() -> Result<Snapshot, AppError> {
+    blocking(live_wallpaper::stop).await?;
+    get_snapshot().await
+}
+
+/// Ask for a video and add it to the library. The answer is its new path, or
+/// nothing if the dialog was cancelled.
+#[tauri::command]
+pub async fn pick_live_wallpaper() -> Result<Option<String>, AppError> {
+    blocking(|| match live_wallpaper::pick()? {
+        Some(path) => live_wallpaper::add(&path).map(Some),
+        None => Ok(None),
+    })
+    .await
 }
 
 #[tauri::command]
@@ -833,6 +856,42 @@ mod tests {
         }))
         .expect("restore night light");
         result.expect("night light round trip");
+    }
+
+    #[test]
+    #[ignore = "changes the desktop wallpaper briefly; run explicitly on the target machine"]
+    fn live_wallpaper_round_trip() {
+        let before = tauri::async_runtime::block_on(super::get_snapshot())
+            .expect("snapshot")
+            .appearance;
+        assert!(
+            before.current_live_wallpaper.is_none(),
+            "start from a still wallpaper"
+        );
+        let Some(video) = before.live_wallpapers.first() else {
+            return;
+        };
+        let path = video.path.clone();
+
+        let result = tauri::async_runtime::block_on(super::set_live_wallpaper(path.clone()))
+            .and_then(|snapshot| {
+                if snapshot.appearance.current_live_wallpaper.as_deref() == Some(path.as_str()) {
+                    Ok(())
+                } else {
+                    Err(crate::error::AppError::new(
+                        "live wallpaper did not turn on",
+                    ))
+                }
+            });
+
+        let stopped = tauri::async_runtime::block_on(super::stop_live_wallpaper())
+            .expect("stop live wallpaper");
+        result.expect("live wallpaper round trip");
+        assert!(stopped.appearance.current_live_wallpaper.is_none());
+        assert_eq!(
+            stopped.appearance.current_wallpaper,
+            before.current_wallpaper
+        );
     }
 
     #[test]
