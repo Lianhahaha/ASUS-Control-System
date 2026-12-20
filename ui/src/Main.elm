@@ -147,6 +147,15 @@ update msg model =
         SetLockWallpaper path ->
             ( { model | busy = True, error = Nothing }, Api.setLockWallpaper path )
 
+        SetLiveWallpaper path ->
+            ( { model | busy = True, error = Nothing }, Api.setLiveWallpaper path )
+
+        StopLiveWallpaper ->
+            ( { model | busy = True, error = Nothing }, Api.stopLiveWallpaper )
+
+        PickLiveWallpaper ->
+            ( { model | busy = True, error = Nothing }, Api.pickLiveWallpaper )
+
         PickWallpaper target ->
             ( { model | busy = True, error = Nothing }, Api.pickWallpaper target )
 

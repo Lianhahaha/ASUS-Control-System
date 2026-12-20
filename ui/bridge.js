@@ -60,6 +60,9 @@
         preview_url: assetUrl(wallpaper.preview_path || wallpaper.path)
       });
     });
+    appearance.live_wallpapers = (appearance.live_wallpapers || []).map(function (video) {
+      return Object.assign({}, video, { preview_url: assetUrl(video.preview_path) });
+    });
     appearance.current_wallpaper_url = assetUrl(appearance.current_wallpaper);
     appearance.lock_wallpaper_url = assetUrl(appearance.lock_wallpaper);
     return data;
@@ -159,6 +162,24 @@
         case "setWallpaper":
           await snapshot("set_wallpaper", { path: message.path });
           break;
+
+        case "setLiveWallpaper":
+          await snapshot("set_live_wallpaper", { path: message.path });
+          break;
+
+        case "stopLiveWallpaper":
+          await snapshot("stop_live_wallpaper");
+          break;
+
+        case "pickLiveWallpaper": {
+          const path = await tauri.core.invoke("pick_live_wallpaper");
+          if (path) {
+            await snapshot("set_live_wallpaper", { path: path });
+          } else {
+            send("idle");
+          }
+          break;
+        }
 
         case "setLockWallpaper":
           await snapshot("set_lock_wallpaper", { path: message.path });

@@ -224,7 +224,24 @@ appearanceState =
         |> required "cursor_themes" (D.list namedId)
         |> required "current_cursor_theme" D.string
         |> required "night_light" nightLightState
+        |> required "live_wallpapers" (D.list liveWallpaper)
+        |> required "current_live_wallpaper" (D.nullable D.string)
         |> required "error" (D.nullable D.string)
+
+
+liveWallpaper : Decoder LiveWallpaper
+liveWallpaper =
+    D.map6 LiveWallpaper
+        (D.field "name" D.string)
+        (D.field "path" D.string)
+        (D.oneOf
+            [ D.field "preview_url" (D.nullable D.string)
+            , D.succeed Nothing
+            ]
+        )
+        (D.field "width" D.int)
+        (D.field "height" D.int)
+        (D.field "seconds" D.float)
 
 
 wallpaperItem : Decoder WallpaperItem

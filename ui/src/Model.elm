@@ -62,6 +62,9 @@ type Msg
     | PresetColour ColourTarget ( Int, Int, Int )
     | SetWallpaper String
     | SetLockWallpaper String
+    | SetLiveWallpaper String
+    | StopLiveWallpaper
+    | PickLiveWallpaper
     | PickWallpaper WallpaperTarget
     | SetLookandfeel String
     | SetColorScheme String

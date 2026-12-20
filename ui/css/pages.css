@@ -513,6 +513,18 @@
   white-space: nowrap;
 }
 
+.live-note {
+  margin-top: calc(-1 * var(--s2));
+  margin-bottom: var(--s4);
+}
+
+.tile > .tile-detail {
+  padding-top: 2px;
+  color: var(--ink-2);
+  font-size: 12px;
+  opacity: 0.8;
+}
+
 /* Battery */
 
 .cell-head {

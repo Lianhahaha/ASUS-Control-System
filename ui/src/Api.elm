@@ -15,7 +15,10 @@ port module Api exposing
     , setDisplayMode
     , setDisplayScale
     , setIconTheme
+    , setLiveWallpaper
     , setLockWallpaper
+    , stopLiveWallpaper
+    , pickLiveWallpaper
     , setLookandfeel
     , setLook
     , setNightLight
@@ -161,6 +164,26 @@ setWallpaper path =
             , ( "path", Encode.string path )
             ]
         )
+
+
+setLiveWallpaper : String -> Cmd msg
+setLiveWallpaper path =
+    fromElm
+        (Encode.object
+            [ ( "kind", Encode.string "setLiveWallpaper" )
+            , ( "path", Encode.string path )
+            ]
+        )
+
+
+stopLiveWallpaper : Cmd msg
+stopLiveWallpaper =
+    fromElm (Encode.object [ ( "kind", Encode.string "stopLiveWallpaper" ) ])
+
+
+pickLiveWallpaper : Cmd msg
+pickLiveWallpaper =
+    fromElm (Encode.object [ ( "kind", Encode.string "pickLiveWallpaper" ) ])
 
 
 setLockWallpaper : String -> Cmd msg

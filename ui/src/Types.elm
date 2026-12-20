@@ -186,7 +186,18 @@ type alias AppearanceState =
     , cursorThemes : List NamedId
     , currentCursorTheme : String
     , nightLight : NightLightState
+    , liveWallpapers : List LiveWallpaper
+    , currentLiveWallpaper : Maybe String
     , error : Maybe String
+    }
+
+type alias LiveWallpaper =
+    { name : String
+    , path : String
+    , previewUrl : Maybe String
+    , width : Int
+    , height : Int
+    , seconds : Float
     }
 
 type alias WallpaperItem =
