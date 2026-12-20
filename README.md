@@ -54,6 +54,12 @@ assumptions, no cloud dependency, and no root prompts for normal changes.
 - **Display & Appearance** — refresh rate, resolution, scale, screen
   brightness, desktop wallpaper, lock-screen wallpaper, and night light, plus a
   switch to keep the screen from dimming or turning off when idle.
+- **Live wallpapers** — play an mp4, webm, mkv, mov or m4v video as the desktop
+  wallpaper. The app installs a small Plasma wallpaper plugin
+  (`plasma/live-wallpaper`) the first time you pick one, keeps your videos in
+  `~/.local/share/wallpapers`, and switching back to a picture restores your
+  previous wallpaper. It plays without sound and uses the graphics chip, so it
+  costs battery.
 - **Themes** — five colour themes and six accents for the app itself, remembered
   between launches, plus KDE's global theme, colour scheme, Plasma style, icons,
   and cursor.
