@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Id": "io.github.lianhahaha.livewallpaper",
+        "Name": "Live Wallpaper",
+        "Description": "Plays a video on a loop as the desktop wallpaper. Set from ASUS Control System.",
+        "Icon": "video-x-generic",
+        "License": "GPL-2.0-or-later",
+        "Version": "1.0"
+    }
+}
