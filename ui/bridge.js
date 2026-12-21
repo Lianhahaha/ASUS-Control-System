@@ -167,6 +167,9 @@
           await snapshot("set_live_wallpaper", { path: message.path });
           break;
 
+        case "startAsusd":
+          await snapshot("start_asusd");
+          break;
         case "stopLiveWallpaper":
           await snapshot("stop_live_wallpaper");
           break;

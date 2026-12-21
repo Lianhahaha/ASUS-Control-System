@@ -23,6 +23,7 @@ pub fn run() {
             commands::pick_wallpaper,
             commands::set_live_wallpaper,
             commands::stop_live_wallpaper,
+            commands::start_asusd,
             commands::pick_live_wallpaper,
             commands::set_lock_wallpaper,
             commands::set_lookandfeel,

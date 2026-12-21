@@ -398,3 +398,19 @@ fn armoury_label(name: &str, value: i32) -> String {
     }
     .to_string()
 }
+
+/// Ask systemd to start asusd, and wait until it answers on D-Bus.
+pub fn start_service() -> Result<(), AppError> {
+    let output = std::process::Command::new("systemctl")
+        .args(["start", "asusd"])
+        .output()?;
+    if !output.status.success() {
+        let reason = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(AppError::new(if reason.is_empty() {
+            "couldn't start asusd".to_string()
+        } else {
+            format!("couldn't start asusd: {reason}")
+        }));
+    }
+    Ok(())
+}

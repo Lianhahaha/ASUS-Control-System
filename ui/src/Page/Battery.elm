@@ -2,8 +2,9 @@ module Page.Battery exposing (view)
 
 import Choices
 import Format
-import Html exposing (Html, div, text)
+import Html exposing (Html, button, div, text)
 import Html.Attributes exposing (attribute, class, style)
+import Html.Events exposing (onClick)
 import Model exposing (..)
 import Types exposing (..)
 import Ui
@@ -25,13 +26,14 @@ view snapshot =
         , Ui.section "Charge limit"
             [ case limit of
                 Nothing ->
-                    Ui.empty
-                        (if snapshot.asus == Nothing then
-                            "The charge limit needs the asusd service, which isn't running."
+                    if snapshot.asus == Nothing then
+                        div []
+                            [ Ui.empty "The charge limit needs the asusd service, which isn't running."
+                            , button [ class "button", onClick StartAsusd ] [ text "Start asusd" ]
+                            ]
 
-                         else
-                            "This laptop doesn't expose a charge limit."
-                        )
+                    else
+                        Ui.empty "This laptop doesn't expose a charge limit."
 
                 Just _ ->
                     Ui.field "Stop charging at"

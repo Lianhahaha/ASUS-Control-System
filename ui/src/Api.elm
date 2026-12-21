@@ -17,6 +17,7 @@ port module Api exposing
     , setIconTheme
     , setLiveWallpaper
     , setLockWallpaper
+    , startAsusd
     , stopLiveWallpaper
     , pickLiveWallpaper
     , setLookandfeel
@@ -174,6 +175,11 @@ setLiveWallpaper path =
             , ( "path", Encode.string path )
             ]
         )
+
+
+startAsusd : Cmd msg
+startAsusd =
+    fromElm (Encode.object [ ( "kind", Encode.string "startAsusd" ) ])
 
 
 stopLiveWallpaper : Cmd msg

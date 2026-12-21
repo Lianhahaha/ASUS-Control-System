@@ -320,6 +320,13 @@ pub async fn set_live_wallpaper(path: String) -> Result<Snapshot, AppError> {
     get_snapshot().await
 }
 
+/// Start the ASUS service when it isn't running, then give the fresh state back.
+#[tauri::command]
+pub async fn start_asusd() -> Result<Snapshot, AppError> {
+    blocking(asus::start_service).await?;
+    get_snapshot().await
+}
+
 #[tauri::command]
 pub async fn stop_live_wallpaper() -> Result<Snapshot, AppError> {
     blocking(live_wallpaper::stop).await?;

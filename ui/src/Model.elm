@@ -64,6 +64,7 @@ type Msg
     | SetLockWallpaper String
     | SetLiveWallpaper String
     | StopLiveWallpaper
+    | StartAsusd
     | PickLiveWallpaper
     | PickWallpaper WallpaperTarget
     | SetLookandfeel String

@@ -150,6 +150,9 @@ update msg model =
         SetLiveWallpaper path ->
             ( { model | busy = True, error = Nothing }, Api.setLiveWallpaper path )
 
+        StartAsusd ->
+            ( { model | busy = True, error = Nothing }, Api.startAsusd )
+
         StopLiveWallpaper ->
             ( { model | busy = True, error = Nothing }, Api.stopLiveWallpaper )
 
