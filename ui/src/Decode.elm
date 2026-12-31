@@ -40,18 +40,21 @@ systemHealth =
 
 resourcesState : Decoder ResourcesState
 resourcesState =
-    D.map3 ResourcesState
+    D.map5 ResourcesState
         (D.field "memory" (D.nullable memoryState))
         (D.field "top_memory" (D.list memoryApp))
+        (D.field "graphics_bytes" D.int)
+        (D.field "other_bytes" D.int)
         (D.field "storage" (D.list storageVolume))
 
 
 memoryApp : Decoder MemoryApp
 memoryApp =
-    D.map3 MemoryApp
+    D.map4 MemoryApp
         (D.field "name" D.string)
         (D.field "processes" D.int)
         (D.field "bytes" D.int)
+        (D.field "compressed_bytes" D.int)
 
 
 memoryState : Decoder MemoryState

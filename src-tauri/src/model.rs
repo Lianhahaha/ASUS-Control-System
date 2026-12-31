@@ -26,6 +26,10 @@ pub struct ResourcesState {
     pub memory: Option<MemoryState>,
     /// The programs using the most memory, helper processes counted with their app.
     pub top_memory: Vec<MemoryApp>,
+    /// Main memory lent to the graphics chips, which belongs to no program.
+    pub graphics_bytes: u64,
+    /// What is left of the used memory: the kernel and programs too small to list.
+    pub other_bytes: u64,
     pub storage: Vec<StorageVolume>,
 }
 
@@ -33,7 +37,10 @@ pub struct ResourcesState {
 pub struct MemoryApp {
     pub name: String,
     pub processes: u32,
+    /// Everything the program costs in RAM, `compressed_bytes` included.
     pub bytes: u64,
+    /// The part of `bytes` that is its swapped memory, compressed inside RAM.
+    pub compressed_bytes: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -250,11 +250,49 @@ pub fn read_health() -> SystemHealth {
 }
 
 pub fn read_resources() -> ResourcesState {
+    let meminfo = fs::read_to_string("/proc/meminfo").unwrap_or_default();
+    let memory = parse_meminfo(&meminfo);
+    let swap_cost = memory.as_ref().map_or(0.0, |memory| {
+        swap_cost(zram_bytes(), memory.swap_used_bytes)
+    });
+    let top_memory = read_memory_apps(swap_cost);
+    let graphics_bytes = graphics_bytes(&meminfo);
+    let listed: u64 = top_memory.iter().map(|app| app.bytes).sum();
+    let used = memory.as_ref().map_or(0, |memory| memory.used_bytes);
+
     ResourcesState {
-        memory: read_memory(),
-        top_memory: read_memory_apps(),
+        memory,
+        top_memory,
+        graphics_bytes,
+        other_bytes: used.saturating_sub(listed + graphics_bytes),
         storage: read_storage(),
     }
+}
+
+/// RAM taken by swap that lives in RAM (zram). Swap on a drive takes none.
+fn zram_bytes() -> u64 {
+    fs::read_to_string("/proc/swaps")
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| line.split_whitespace().next()?.strip_prefix("/dev/"))
+        .filter(|name| name.starts_with("zram"))
+        .filter_map(|name| read_trim(format!("/sys/block/{name}/mm_stat")))
+        // The third number is the memory used, bookkeeping included.
+        .filter_map(|stat| stat.split_whitespace().nth(2)?.parse::<u64>().ok())
+        .sum()
+}
+
+/// How many bytes of RAM each swapped byte still costs, between 0 and 1.
+fn swap_cost(zram_bytes: u64, swap_used: u64) -> f64 {
+    if swap_used == 0 {
+        0.0
+    } else {
+        (zram_bytes as f64 / swap_used as f64).min(1.0)
+    }
+}
+
+fn graphics_bytes(meminfo: &str) -> u64 {
+    (status_kilobytes(meminfo, "GPUActive:") + status_kilobytes(meminfo, "GPUReclaim:")) * 1024
 }
 
 const TOP_APPS: usize = 12;
@@ -262,12 +300,15 @@ const TOP_APPS: usize = 12;
 const MIN_APP_BYTES: u64 = 20 * 1024 * 1024;
 
 /// Memory per program. A browser or Electron app is dozens of processes, so
-/// they are added up under the program's name.
-fn read_memory_apps() -> Vec<MemoryApp> {
+/// they are added up under the program's name. Swapped memory counts for what
+/// it still costs in RAM after compression.
+fn read_memory_apps(swap_cost: f64) -> Vec<MemoryApp> {
     struct Process {
         parent: u32,
         name: String,
         bytes: u64,
+        swapped: u64,
+        cgroup: String,
         worker: bool,
     }
     let mut processes: HashMap<u32, Process> = HashMap::new();
@@ -285,9 +326,13 @@ fn read_memory_apps() -> Vec<MemoryApp> {
         // Anonymous and shared memory is what closing the program gives back;
         // file-backed pages are shared libraries that the kernel can drop.
         let bytes = status_kilobytes(&status, "RssAnon:") + status_kilobytes(&status, "RssShmem:");
-        if bytes == 0 {
+        let swapped = status_kilobytes(&status, "VmSwap:");
+        if bytes == 0 && swapped == 0 {
             continue;
         }
+        let cgroup = read_trim(path.join("cgroup"))
+            .and_then(|line| line.strip_prefix("0::").map(str::to_string))
+            .unwrap_or_default();
 
         let exe = fs::read_link(path.join("exe"))
             .ok()
@@ -308,14 +353,33 @@ fn read_memory_apps() -> Vec<MemoryApp> {
             pid,
             Process {
                 parent: status_kilobytes(&status, "PPid:") as u32,
-                name: app_name(&exe, &comm, &args),
+                // A sandboxed app's helpers have names nobody would recognise.
+                name: flatpak_id(&cgroup)
+                    .map(flatpak_name)
+                    .unwrap_or_else(|| app_name(&exe, &comm, &args)),
                 bytes: bytes * 1024,
+                swapped: swapped * 1024,
+                cgroup,
                 worker: is_worker(&args),
             },
         );
     }
 
-    let mut apps: HashMap<String, (u32, u64)> = HashMap::new();
+    #[derive(Default)]
+    struct Usage {
+        processes: u32,
+        bytes: u64,
+        swapped: u64,
+    }
+    /// Swap the processes of one cgroup admit to, and its biggest program.
+    #[derive(Default)]
+    struct Group {
+        swapped: u64,
+        biggest: u64,
+        name: String,
+    }
+    let mut apps: HashMap<String, Usage> = HashMap::new();
+    let mut groups: HashMap<&str, Group> = HashMap::new();
     for process in processes.values() {
         // Python's multiprocessing starts workers with inline code, which says
         // nothing about the job. They belong to the script that started them.
@@ -336,18 +400,44 @@ fn read_memory_apps() -> Vec<MemoryApp> {
             hops += 1;
         }
         let slot = apps.entry(name.clone()).or_default();
-        slot.0 += 1;
-        slot.1 += process.bytes;
+        slot.processes += 1;
+        slot.bytes += process.bytes;
+        slot.swapped += process.swapped;
+
+        let group = groups.entry(process.cgroup.as_str()).or_default();
+        group.swapped += process.swapped;
+        if group.name.is_empty() || process.bytes + process.swapped > group.biggest {
+            group.biggest = process.bytes + process.swapped;
+            group.name = name.clone();
+        }
+    }
+
+    // Shared memory that was swapped out is in no process's VmSwap. Only the
+    // cgroup knows about it, and it can be gigabytes.
+    for (cgroup, group) in groups {
+        if cgroup.len() < 2 {
+            continue;
+        }
+        let total = read_trim(format!("/sys/fs/cgroup{cgroup}/memory.swap.current"))
+            .and_then(|value| value.parse::<u64>().ok())
+            .unwrap_or(0);
+        if let Some(slot) = apps.get_mut(&group.name) {
+            slot.swapped += total.saturating_sub(group.swapped);
+        }
     }
 
     let mut list: Vec<MemoryApp> = apps
         .into_iter()
-        .filter(|(_, (_, bytes))| *bytes >= MIN_APP_BYTES)
-        .map(|(name, (processes, bytes))| MemoryApp {
-            name,
-            processes,
-            bytes,
+        .map(|(name, usage)| {
+            let compressed_bytes = (usage.swapped as f64 * swap_cost) as u64;
+            MemoryApp {
+                name,
+                processes: usage.processes,
+                bytes: usage.bytes + compressed_bytes,
+                compressed_bytes,
+            }
         })
+        .filter(|app| app.bytes >= MIN_APP_BYTES)
         .collect();
     list.sort_by(|left, right| {
         right
@@ -357,6 +447,34 @@ fn read_memory_apps() -> Vec<MemoryApp> {
     });
     list.truncate(TOP_APPS);
     list
+}
+
+/// The app ID in a Flatpak cgroup such as
+/// `…/app-flatpak-org.vinegarhq.Vinegar-1303204731.scope`.
+fn flatpak_id(cgroup: &str) -> Option<&str> {
+    let scope = cgroup.rsplit('/').next()?;
+    let rest = scope.strip_prefix("app-flatpak-")?.strip_suffix(".scope")?;
+    rest.rsplit_once('-').map(|(id, _)| id)
+}
+
+/// The name in the app's menu entry, or the last part of its ID.
+fn flatpak_name(id: &str) -> String {
+    let home = std::env::var("HOME").unwrap_or_default();
+    [
+        format!("{home}/.local/share/flatpak"),
+        "/var/lib/flatpak".to_string(),
+    ]
+    .iter()
+    .find_map(|root| {
+        fs::read_to_string(format!("{root}/exports/share/applications/{id}.desktop")).ok()
+    })
+    .and_then(|entry| {
+        entry
+            .lines()
+            .find_map(|line| line.strip_prefix("Name="))
+            .map(|name| name.trim().to_string())
+    })
+    .unwrap_or_else(|| id.rsplit('.').next().unwrap_or(id).to_string())
 }
 
 fn is_worker(args: &[String]) -> bool {
@@ -406,10 +524,6 @@ fn app_name(exe: &str, comm: &str, args: &[String]) -> String {
         }
     }
     interpreter.to_string()
-}
-
-fn read_memory() -> Option<MemoryState> {
-    parse_meminfo(&fs::read_to_string("/proc/meminfo").ok()?)
 }
 
 fn parse_meminfo(contents: &str) -> Option<MemoryState> {
@@ -661,6 +775,54 @@ mod tests {
         .expect("meminfo parses");
         assert_eq!(memory.available_bytes, 250 * 1024);
         assert_eq!(memory.used_bytes, 750 * 1024);
+    }
+
+    #[test]
+    fn swapped_memory_costs_what_its_compressed_copy_takes() {
+        assert_eq!(super::swap_cost(500, 1000), 0.5);
+        assert_eq!(super::swap_cost(0, 1000), 0.0);
+        assert_eq!(super::swap_cost(500, 0), 0.0);
+        assert_eq!(super::swap_cost(2000, 1000), 1.0);
+    }
+
+    #[test]
+    fn finds_the_flatpak_app_behind_a_cgroup() {
+        assert_eq!(
+            super::flatpak_id("/user.slice/app-org.a.B.slice/app-flatpak-org.my-co.App-1303.scope"),
+            Some("org.my-co.App")
+        );
+        assert_eq!(super::flatpak_id("/user.slice/app-org.a.B-12.scope"), None);
+        assert_eq!(super::flatpak_id(""), None);
+        assert_eq!(
+            super::flatpak_name("org.example.NotInstalled"),
+            "NotInstalled"
+        );
+    }
+
+    #[test]
+    fn listed_memory_adds_up_to_the_memory_in_use() {
+        let state = super::read_resources();
+        let used = state.memory.expect("this machine has memory").used_bytes;
+        let listed: u64 = state.top_memory.iter().map(|app| app.bytes).sum();
+        let sum = listed + state.graphics_bytes + state.other_bytes;
+        assert!(sum >= used);
+        assert!(state
+            .top_memory
+            .iter()
+            .all(|app| app.compressed_bytes <= app.bytes));
+        println!(
+            "used {used} listed {listed} graphics {} other {}",
+            state.graphics_bytes, state.other_bytes
+        );
+        for app in &state.top_memory {
+            println!(
+                "{:>6} MB ({:>5} compressed) {:>3} {}",
+                app.bytes >> 20,
+                app.compressed_bytes >> 20,
+                app.processes,
+                app.name
+            );
+        }
     }
 
     #[test]

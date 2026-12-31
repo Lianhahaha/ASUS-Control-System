@@ -45,7 +45,7 @@ view appsOpen { system, hardware, asus, resources, capabilities } =
 
                       else
                         text ""
-                    , apps appsOpen memory.totalBytes resources.topMemory
+                    , apps appsOpen memory.totalBytes resources
                     ]
             )
         , Ui.section "Disk space"
@@ -83,10 +83,11 @@ view appsOpen { system, hardware, asus, resources, capabilities } =
         ]
 
 
-{-| The programs using the most memory, refreshed with everything else.
+{-| Where the used memory went, refreshed with everything else. The last two rows
+cover what belongs to no program, so the list adds up to the RAM row above it.
 -}
-apps : Bool -> Int -> List MemoryApp -> Html Msg
-apps isOpen total list =
+apps : Bool -> Int -> ResourcesState -> Html Msg
+apps isOpen total { topMemory, graphicsBytes, otherBytes } =
     div [ class "disclosure-group" ]
         (button
             [ class "disclosure"
@@ -106,28 +107,48 @@ apps isOpen total list =
             :: (if not isOpen then
                     []
 
-                else if List.isEmpty list then
-                    [ Ui.empty "No program is using a noticeable amount." ]
-
                 else
-                    List.map (appRow total) list
+                    List.map (appRow total) topMemory
+                        ++ [ if graphicsBytes > 0 then
+                                memoryRow total "Graphics" "Memory lent to the graphics chips" graphicsBytes
+
+                             else
+                                text ""
+                           , memoryRow total "System and small programs" "Linux itself, and anything too small to list" otherBytes
+                           ]
                )
         )
 
 
 appRow : Int -> MemoryApp -> Html Msg
 appRow total app =
-    Ui.field app.name
-        (if app.processes > 1 then
-            String.fromInt app.processes ++ " processes"
+    memoryRow total
+        app.name
+        ([ if app.processes > 1 then
+            Just (String.fromInt app.processes ++ " processes")
 
-         else
-            ""
+           else
+            Nothing
+         , if app.compressedBytes >= 50 * 1024 * 1024 then
+            Just (Format.bytes app.compressedBytes ++ " in compressed swap")
+
+           else
+            Nothing
+         ]
+            |> List.filterMap identity
+            |> String.join ", "
         )
+        app.bytes
+
+
+memoryRow : Int -> String -> String -> Int -> Html Msg
+memoryRow total name detail bytes =
+    Ui.field name
+        detail
         [ div [ class "usage" ]
-            [ Ui.meter (Ui.percentOf app.bytes total)
-            , div [] [ text (Format.bytes app.bytes) ]
-            , div [ class "field-hint" ] [ text (Format.percent (Ui.percentOf app.bytes total) ++ " of RAM") ]
+            [ Ui.meter (Ui.percentOf bytes total)
+            , div [] [ text (Format.bytes bytes) ]
+            , div [ class "field-hint" ] [ text (Format.percent (Ui.percentOf bytes total) ++ " of RAM") ]
             ]
         ]
 

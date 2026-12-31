@@ -498,6 +498,8 @@ mod tests {
             },
             resources: ResourcesState {
                 top_memory: Vec::new(),
+                graphics_bytes: 0,
+                other_bytes: 0,
                 memory: Some(MemoryState {
                     total_bytes: 17_179_869_184,
                     used_bytes: 8_589_934_592,
